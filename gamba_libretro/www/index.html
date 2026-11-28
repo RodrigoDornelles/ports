@@ -177,7 +177,7 @@
     const online = document.getElementById('online');
     const onlineText = document.getElementById('online-text');
     const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-    watchLobby('Street Chaves', (rooms) => {
+    watchLobby('CyberGamba', (rooms) => {
       const players = rooms.reduce((sum, room) => sum + room.players, 0);
       online.classList.toggle('live', players > 0);
       onlineText.textContent = players

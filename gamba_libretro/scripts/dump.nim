@@ -1,7 +1,7 @@
 ## dump: the game's x86 code, function by function, for lift.nim to turn into
 ## C at build time, so building needs no Chaves.exe.
 ##
-## usage: dump <Chaves.exe> <assembly.tar.xz> <first>-<end>[=name] ...
+## usage: dump <Chaves.exe> <dump.tar.xz> <first>-<end>[=name] ...
 ##
 ## Every function whose entry lies in a range given (hex addresses), called
 ## from anywhere in the exe, is disassembled by objdump following its jumps,
@@ -18,6 +18,7 @@
 ##                                        address outside the BSS: constants,
 ##                                        the pointers to the units' variables
 ##   .string <hex> <hex bytes>            a string literal its code points to
+##   .table <hex> <hex>...                a case's jump table: where each value goes
 
 import std/[algorithm, os, osproc, sequtils, sets, strformat, strutils, tables, tempfiles]
 
@@ -83,11 +84,11 @@ proc isJump(m: string): bool = m.startsWith("j") or m == "call" or m == "loop" o
 proc main() =
   let args = commandLineParams()
   if args.len < 3:
-    quit "usage: dump <Chaves.exe> <assembly.tar.xz> <first>-<end>[=name] ..."
+    quit "usage: dump <Chaves.exe> <dump.tar.xz> <first>-<end>[=name] ..."
   let path = args[0]
   let exe = load(path)
   let archive = absolutePath(args[1])
-  let dir = createTempDir("streetchaves", "dump")
+  let dir = createTempDir("gamba", "dump")
   var ranges: seq[(uint32, uint32)]
   var names: Table[uint32, string]
   for a in args[2 .. ^1]:
@@ -118,6 +119,7 @@ proc main() =
     var seen = initHashSet[uint32]()
     var pushed = initHashSet[uint32]()
     var exits = initOrderedSet[uint32]()
+    var cases: OrderedTable[uint32, seq[uint32]]
     while reach.len > 0 or pushed.len > 0:
       if reach.len == 0:
         for p in pushed:
@@ -139,8 +141,19 @@ proc main() =
       if m == "call":
         if t >= 0 and inside(uint32(t)) and uint32(t) notin done: queue.add uint32(t)
         if inside(next): reach.add next else: exits.incl next
+      elif m == "jmp" and t < 0:
+        # a case: cmp r, n; ja default; jmp [r*4+table], the n+1 targets inline
+        let p = i.text.multiReplace(("DWORD PTR [", ""), ("]", "")).split({' ', '*', '+'})
+        let back = toSeq(known.values).filterIt(it.va < va and it.va + 16 > va and
+          it.text.startsWith(&"cmp {p[1]},0x"))
+        if p.len != 4 or p[2] != "4" or back.len == 0: quit &"dump: indirect jump at {va:x}"
+        let table = parseHexInt(p[3]).uint32
+        let n = parseHexInt(back[0].text.split(",")[1]) + 1
+        let bytes = exe.bytesAt(table, 4 * n)
+        cases[table] = toSeq(0 ..< n).mapIt(u32(bytes, 4 * it))
+        for x in cases[table]:
+          if inside(x): reach.add x else: exits.incl x
       elif m == "jmp":
-        if t < 0: quit &"dump: indirect jump at {va:x}"
         if inside(uint32(t)): reach.add uint32(t) else: exits.incl uint32(t)
       elif m == "ret":
         discard
@@ -175,6 +188,8 @@ proc main() =
     for a in strs:
       let n = int(u32(exe.bytesAt(a - 4, 4), 0))
       lines.add &".string {a:x} " & exe.bytesAt(a, n).toHex.toLowerAscii
+    for a, ts in cases:
+      lines.add &".table {a:x} " & ts.mapIt(&"{it:x}").join(" ")
     let name = names.getOrDefault(entry, &"f{entry:x}")
     writeFile(dir / name & ".s", lines.join("\n") & "\n")
     echo &"{name}: {insns.len} instructions"

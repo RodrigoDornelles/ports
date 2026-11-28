@@ -9,7 +9,7 @@
 #define DMC_UNRAR_HEADER_FILE_ONLY
 #include "dmc_unrar.c"
 
-#include "streetchaves/platform.h"
+#include "gamba/platform.h"
 
 typedef struct {
     char *name;
@@ -90,8 +90,8 @@ static bool ends_with(const char *s, const char *end)
     return n >= m && !strcmp(s + n - m, end);
 }
 
-/* of an archive's entries, only what sits beside the exe, Chaves.exe first
- * or else any exe, relative to its folder */
+/* of an archive's entries, only what sits beside the exe, a game's known
+ * exe first or else any, relative to its folder */
 static bool rebase(void)
 {
     entry_t *all = vfs.e;
@@ -100,7 +100,7 @@ static bool rebase(void)
     for (size_t i = 0; i < all_n; i++) {
         const char *base = strrchr(all[i].key, '/');
         base = base ? base + 1 : all[i].key;
-        if (!strcmp(base, "chaves.exe") || (!exe && ends_with(base, ".exe")))
+        if (!strcmp(base, "chaves.exe") || !strcmp(base, "madrugaworld.exe") || (!exe && ends_with(base, ".exe")))
             exe = &all[i];
     }
     if (!exe)

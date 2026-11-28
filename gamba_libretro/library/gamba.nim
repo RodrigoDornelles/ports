@@ -1,11 +1,11 @@
 ## The games the core runs: one Nim program, so they share one runtime,
 ## built into one static library (dopo_nim_library) and called from C
-## through include/streetchaves/game.h.
+## through include/gamba/streetchaves.h.
 
 import std/strutils
 import game/streetchaves/v1
 
-proc streetchaves_game_name(version: cint): cstring {.exportc, cdecl.} =
+proc gamba_game_name(version: cint): cstring {.exportc, cdecl.} =
   case version
   of 1: cstring(v1.name)
   else: nil

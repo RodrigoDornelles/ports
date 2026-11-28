@@ -1,9 +1,9 @@
-## The fight, lifted from the exe (game/streetchaves/assembly/assembly.tar.xz, scripts/lift.nim): tela 7
+## The fight, lifted from the exe (game/streetchaves/assembly/dump.tar.xz, scripts/lift.nim): tela 7
 ## of DXTimer1Timer and the methods it calls, run on the form vcl.c lays out,
 ## with the methods already ported taking their calls back.
 
 import ../../../platform/emu/[pascal, x86], ../../../platform/delphix/delphix
-import ../unit/[chavesvar, chavescentrox], x86v1
+import ../unit/[chavesvar, chavescentrox], x86sc
 
 proc int32(v: uint32): Integer = Integer(cast[int32](v))
 
@@ -38,7 +38,7 @@ proc criar*() =
   hook(0x48e570, hookBarraredonda)
   hook(0x48e720, hookTexto)
   hook(0x49a218, hookZerardados)
-  x86v1_lifted()
+  x86sc_lifted()
 
 ## a path of the lifted code not done yet: back to the opening, records and
 ## settings kept
@@ -64,7 +64,7 @@ proc tela7*() =
   esp[] = frame - 0x520
   esi[] = form
   for a in countup(esp[], frame - 4, 4): wr32(a, 0)
-  if not call(x86v1.tela7): falhou()
+  if not call(x86sc.tela7): falhou()
 
 ## a lifted routine called from Nim as DXTimer1Timer called it: eax, edx and
 ## ecx, then the stack's arguments pushed in order, then a return address
@@ -84,12 +84,12 @@ proc baixo(v: Real): uint32 = uint32(cast[uint64](float64(v)) and 0xffffffff'u64
 ## TForm1.desenhalutador(p, x, y, estado, quadro): the fighter p at x on the
 ## floor y, in the state (6Bh) and frame (74h) given
 proc desenhalutador*(p, x, y, estado, quadro: int) =
-  chamar(x86v1.desenhalutador, form, uint32(p), uint32(x) and 0xffff,
+  chamar(x86sc.desenhalutador, form, uint32(p), uint32(x) and 0xffff,
     uint32(y), uint32(estado), uint32(quadro))
 
 proc desenhaefeitos*() =
-  chamar(x86v1.desenhaefeitos, form, 0, 0)
+  chamar(x86sc.desenhaefeitos, form, 0, 0)
 
 ## ChavesGolpes' effect of the type at x, y (476A04h)
 proc criaefeito*(tipo: int, x, y: Real) =
-  chamar(x86v1.f476a04, uint32(tipo), 0, 0, alto(x), baixo(x), alto(y), baixo(y))
+  chamar(x86sc.f476a04, uint32(tipo), 0, 0, alto(x), baixo(x), alto(y), baixo(y))

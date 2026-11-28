@@ -4,8 +4,8 @@
 
 #include "libretro.h"
 
-#include "streetchaves/game.h"
-#include "streetchaves/viewer.h"
+#include "gamba/streetchaves.h"
+#include "gamba/viewer.h"
 
 enum { LUTADORES, CENARIOS, ROSTOS, EFEITOS, ANIMACOES, EXE_IMAGES, SONS, FALAS, MUSICAS, EXE_WAVES, TEXTOS, ESTADO, FONTE, CATEGORIES };
 
@@ -81,7 +81,7 @@ bool viewer_init(const uint8_t *exe, size_t size)
     memset(&v, 0, sizeof v);
     blob_t form;
     if (!pe_resource(exe, size, 10, "TFORM1", &form) || !dfm_items(form.data, form.size, collect, NULL))
-        streetchaves_log("no form in the exe: its pictures and waves are missing\n");
+        gamba_log("no form in the exe: its pictures and waves are missing\n");
     for (int c = 0; c < CATEGORIES; c++) {
         if (!category[c].dir)
             continue;
@@ -247,7 +247,7 @@ static void draw_font(surface_t *s)
     int y = 24;
     for (size_t i = 0; i < sizeof sizes / sizeof *sizes; i++) {
         char text[128];
-        snprintf(text, sizeof text, "%d: %s - Configura\xE7\xF5\x65s, Portugu\xEAs", sizes[i], streetchaves_game_name(1));
+        snprintf(text, sizeof text, "%d: %s - Configura\xE7\xF5\x65s, Portugu\xEAs", sizes[i], gamba_game_name(1));
         label(s, 8, y, 0x00FFFF, '-', sizes[i], text);
         y += (sizes[i] * 96 + 36) / 72 + 6;
     }

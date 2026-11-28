@@ -1,6 +1,6 @@
 #pragma once
 
-#include "streetchaves/platform.h"
+#include "gamba/platform.h"
 
 #define DX_WIDTH 400
 #define DX_HEIGHT 300
@@ -47,13 +47,7 @@ void canvas_text_out(surface_t *dst, int x, int y, uint32_t color, int size, con
 
 /* the form's components: its TImages (24-bit bitmaps), TDXImageLists
  * (16-bit surfaces) and TDXWaveLists, with the items its DFM gives them
- * before FormCreate runs */
-enum { IMAGE_LUTADOR, IMAGE_RETRATO, IMAGE_LUTADOR_FRAME, IMAGE_RETRATO_INVERT, FORM_IMAGES };
-enum {
-    LIST_RETRATO, LIST_EFEITOS, LIST_CENARIO, LIST_ICONE, LIST_LUTADOR, LIST_LUTADOR_INVERT,
-    LIST_ABERTURA, LIST_FINAL, LIST_ANIMACAO, LIST_EFEITOS_INVERT, IMAGE_LISTS
-};
-enum { WAVES_SND, WAVES_MUSICA, WAVES_VITORIA, WAVE_LISTS };
+ * before FormCreate runs; which they are is the game's (gamba/streetchaves.h) */
 
 /* TDXInput: the keyboard (player 1) and the joystick (player 2), each a set
  * of states as bits: isUp, isDown, isLeft, isRight, isButton1.. from 0 */

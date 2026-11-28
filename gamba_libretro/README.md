@@ -1,24 +1,36 @@
-# Street Chaves core for Libretro
+# CyberGamba core for Libretro
 
-> Street Chaves, the 2004 Delphi fighting game by Cybergamba, brought back as a libretro core: its logic redone as the original wrote it, on the files of the game you already have.
+> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004) plays; Madruga World (2003) is known by its exe but not playable yet.
 
-Load `Chaves.exe` from the game's folder, or a `.zip` or `.rar` (RAR 1.5 to 5, through [dmc_unrar](https://github.com/DrMcCoy/dmc_unrar), GPL-2.0-or-later) holding that folder. The core reads the pictures and waves of the folders and of the exe itself; nothing of the game is in this repository.
+Load the game's exe (`Chaves.exe`, `Madrugaworld.exe`) from its folder, or a `.zip` or `.rar` (RAR 1.5 to 5, through [dmc_unrar](https://github.com/DrMcCoy/dmc_unrar), GPL-2.0-or-later) holding that folder. The core reads the pictures and waves of the folders and of the exe itself; nothing of the game is in this repository.
 
 ## Layout
 
 - `library/platform/core/`: libretro, the game's files (folder, zip or rar, names without case), the exe's resources and form, BMP and WAV, and the game's texts read from the code that filled its memos (`texts.c`).
 - `library/platform/delphix/`: what the game got from DelphiX and Windows: 16-bit surfaces, GDI canvas and text, DirectSound mixing.
-- `library/platform/emu/`: what runs Delphi's code: `pascal.nim` gives its integer and RTL semantics to the Nim ports, `x86.c` and `vcl.c` its RTL, VCL and DelphiX to the lifted x86 (`include/streetchaves/x86.h`).
-- `library/game/streetchaves/`: the original releases in Nim, `unit/` the Delphi units (ChavesVar, ChavesTexto, ChavesCentroX), `event/` TForm1's handlers (DXTimer1Timer, FormKeyDown); `library/streetchaves.nim` builds every game into one static library linked into the core.
+- `library/platform/emu/`: what runs Delphi's code: `pascal.nim` gives its integer and RTL semantics to the Nim ports, `x86.c` and `vcl.c` its RTL, VCL and DelphiX to the lifted x86 (`include/gamba/x86.h`).
+- `library/game/streetchaves/`: the original releases in Nim, `unit/` the Delphi units (ChavesVar, ChavesTexto, ChavesCentroX), `event/` TForm1's handlers (DXTimer1Timer, FormKeyDown); `library/gamba.nim` builds every game into one static library linked into the core.
 - `library/game/streetchaves/scenario/`: the screens of DXTimer1Timer ported one a file (`tela8.nim`: the records, `tela9.nim`: continue and game over, `tela10.nim`: the fifteen endings, each a script in a small DSL over the frame, `tela11.nim`: the thanks, `tela12.nim`: a new record's name).
 
-The fight (tela 7 of DXTimer1Timer, the methods it calls and ChavesGolpes' tables of moves, thousands of plain ifs) is not ported by hand: `library/game/streetchaves/assembly/assembly.tar.xz` holds its x86 as `scripts/dump.nim` took it from the exe, one `.s` a function, and the build unpacks it and turns it into C with `scripts/lift.nim` (`x86v1_<function>.c`), over the machine of `include/streetchaves/x86.h` whose memory is ChavesVar's bytes. Its calls out go to Delphi's RTL (`library/platform/emu/x86.c`), to the VCL and DelphiX over a form laid out as objects (`library/platform/emu/vcl.c`), or back to the methods ported in Nim (`library/game/streetchaves/assembly/lifted.nim`). To dump again:
+The fight (tela 7 of DXTimer1Timer, the methods it calls and ChavesGolpes' tables of moves, thousands of plain ifs) is not ported by hand: `library/game/streetchaves/assembly/dump.tar.xz` holds its x86 as `scripts/dump.nim` took it from the exe, one `.s` a function, and the build unpacks it and turns it into C with `scripts/lift.nim` (`x86sc_<function>.c`), over the machine of `include/gamba/x86.h` whose memory is ChavesVar's bytes. Its calls out go to Delphi's RTL (`library/platform/emu/x86.c`), to the VCL and DelphiX over a form laid out as objects (`library/platform/emu/vcl.c`), or back to the methods ported in Nim (`library/game/streetchaves/assembly/lifted.nim`). To dump again:
 
 ```
-dump Chaves.exe library/game/streetchaves/assembly/assembly.tar.xz 473728-48dd98 48edfc-4905a8=desenhaefeitos 4905a8-4908a8=seta \
+dump Chaves.exe library/game/streetchaves/assembly/dump.tar.xz 473728-48dd98 48edfc-4905a8=desenhaefeitos 4905a8-4908a8=seta \
   490bb8-4914bc=desenhalutador 491b5c-491edc=mostrasequencia 491edc-4931ac=mostragolpe 4931ac-494bd8=cpu \
   494bd8-4951b8=defendergolpe 4951b8-4951ec=sequencia 4951ec-4968b0=golpe 4968b0-499ea4=sequenciagolpe \
   49a3f4-49cd34=desenhaanimacoes 48e5fc-48e69c=circulo 48e69c-48e720=circulopintado 4a44b3-4ab259=tela7
+```
+
+Madruga World (`library/game/madrugaworld/`, lifted as `x86mw_<function>.c`) is small enough to be dumped whole, every method of its TForm1:
+
+```
+dump Madrugaworld.exe library/game/madrugaworld/assembly/dump.tar.xz \
+  463488-463538=retangulo 463538-4635b4=barra 4635b4-463640=barraredonda 463640-4636c4=circulopintado \
+  4636c4-46389c=texto 46389c-463930=copiabmp 463930-463bc4=definedesenho 463bc4-46479c=criacenario \
+  46479c-464920=desenhacenario 464920-46497c=definearea 46497c-464a68=colisao 464a68-464a9c=mover \
+  464a9c-464d14=criaefeito 464d14-46536c=desenhaefeitos 46536c-465680=som 465680-465798=carregarmusica \
+  465798-465838=criainimigo 465838-465e8c=desenhainimigo 465e8c-465ec8=defineareainimigo \
+  465ec8-466400=FormCreate 466400-469684=DXTimer1Timer 469684-4697c8=FormKeyDown 4697c8-4697e0=DXDraw1MouseMove
 ```
 
 In the browser (the `wasm` preset), the core is linked into RetroArch's web player: `dist/streetchaves/` has the launcher (`www/index.html`: Play with the player name, the difficulty, the resolution and the core options, Download) and the game page of the 1.5A (`www/cybergamba.html`), which plays the game as hosted (`STREETCHAVES_CONTENT_URL`).

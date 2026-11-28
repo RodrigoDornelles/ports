@@ -2,8 +2,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "streetchaves/platform.h"
-#include "streetchaves/viewer.h"
+#include "gamba/platform.h"
+#include "gamba/streetchaves.h"
+#include "gamba/viewer.h"
 
 /* ChavesTexto clears the seven memos (7x call [edx+0CCh]), then tests its
  * language (cmp byte [ebp-1],1; jne Spanish) and adds every line with
@@ -79,7 +80,7 @@ static char *concat(const uint8_t *p, const uint8_t *start, uint8_t local)
         free(b);
         return s;
     }
-    streetchaves_log("texts: a computed line not understood\n");
+    gamba_log("texts: a computed line not understood\n");
     return strdup("");
 }
 

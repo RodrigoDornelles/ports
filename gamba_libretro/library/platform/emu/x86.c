@@ -3,8 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "streetchaves/viewer.h"
-#include "streetchaves/x86.h"
+#include "gamba/viewer.h"
+#include "gamba/x86.h"
 
 #define STACK_TOP 0x00110000u
 #define HEAP 0x40000000u
@@ -70,10 +70,10 @@ _Noreturn void x86_fail(const char *what, uint32_t at)
 {
     char text[128];
     snprintf(text, sizeof text, "x86: %s at %08x", what, at);
-    streetchaves_log("%s\n", text);
+    gamba_log("%s\n", text);
     if (!catcher)
         abort();
-    streetchaves_notify(text);
+    gamba_notify(text);
     longjmp(*catcher, 1);
 }
 

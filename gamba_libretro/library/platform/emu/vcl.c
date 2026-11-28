@@ -1,8 +1,9 @@
 #include <math.h>
 #include <stdio.h>
 
-#include "streetchaves/delphix.h"
-#include "streetchaves/x86.h"
+#include "gamba/delphix.h"
+#include "gamba/streetchaves.h"
+#include "gamba/x86.h"
 
 /* The form and its components as the lifted code reaches them: objects
  * whose fields hold the addresses of others, read the way Delphi read them

@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "streetchaves/delphix.h"
+#include "gamba/delphix.h"
 
 bool surface_new(surface_t *s, int w, int h)
 {

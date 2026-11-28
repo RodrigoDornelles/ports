@@ -3,7 +3,7 @@
 
 #include "stb_image.h"
 
-#include "streetchaves/platform.h"
+#include "gamba/platform.h"
 
 static uint32_t u32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 

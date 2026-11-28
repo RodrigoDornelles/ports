@@ -2,8 +2,8 @@
 
 #include "stb_truetype.h"
 
-#include "streetchaves/delphix.h"
-#include "streetchaves/font.h"
+#include "gamba/delphix.h"
+#include "gamba/font.h"
 
 uint32_t canvas_pixel(const image_t *img, int x, int y)
 {

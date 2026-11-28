@@ -23,7 +23,7 @@ set(CMAKE_C_FLAGS_RELEASE "-O3 -DNDEBUG")
 
 option(PORTS_USE_SDL_LIBRETRO "build sdl_libretro core (libretro backend + sdl2/jack frontends)" ON)
 option(PORTS_USE_PRBOOMTV_LIBRETRO "build prboomtv_libretro core (prboom patched for tv)" ON)
-option(PORTS_USE_STREETCHAVES_LIBRETRO "build streetchaves_libretro core (Street Chaves)" ON)
+option(PORTS_USE_GAMBA_LIBRETRO "build gamba_libretro core (CyberGamba: Street Chaves, Madruga World)" ON)
 option(PORTS_USE_RETROARCH "build RetroArch's web player with the cores (wasm only)" ${PORTS_WASM})
 option(DOPO_USE_BALATRO_WEB_PATCH "build the Balatro patcher page" OFF)
 
@@ -39,7 +39,7 @@ if (EMSCRIPTEN)
         set(dopo_home_balatro "balatro=1")
     endif()
     set(dopo_home_streetchaves "")
-    if (PORTS_USE_STREETCHAVES_LIBRETRO)
+    if (PORTS_USE_GAMBA_LIBRETRO)
         set(dopo_home_streetchaves "streetchaves=1")
     endif()
     dopo_www_page("${PORTS_DIST}/index.html" "${DOPO_DIR}/www/index.html"
@@ -63,8 +63,8 @@ if (PORTS_USE_PRBOOMTV_LIBRETRO)
     include(prboomtv_libretro/cmake/prboomtv.cmake)
 endif()
 
-if (PORTS_USE_STREETCHAVES_LIBRETRO)
-    include(gamba_libretro/cmake/streetchaves.cmake)
+if (PORTS_USE_GAMBA_LIBRETRO)
+    include(gamba_libretro/cmake/gamba.cmake)
 endif()
 
 if (PORTS_USE_RETROARCH)

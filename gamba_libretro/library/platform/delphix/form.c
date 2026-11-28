@@ -1,8 +1,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "streetchaves/delphix.h"
-#include "streetchaves/viewer.h"
+#include "gamba/delphix.h"
+#include "gamba/streetchaves.h"
+#include "gamba/viewer.h"
 
 typedef struct {
     surface_t surface;
@@ -105,7 +106,7 @@ bool form_image_load(int image, const char *name)
     bool ok = data && image_bmp(data, size, &img);
     free(data);
     if (!ok) {
-        streetchaves_log("cannot load the picture %s\n", name);
+        gamba_log("cannot load the picture %s\n", name);
         return false;
     }
     image_free(&form.image[image]);
@@ -183,7 +184,7 @@ bool dx_waves_load(int list, int index, const char *name)
     wave_t wave;
     if (!data || !wave_parse(data, size, &wave)) {
         free(data);
-        streetchaves_log("cannot load the wave %s\n", name);
+        gamba_log("cannot load the wave %s\n", name);
         return false;
     }
     free(s->data);
@@ -295,7 +296,7 @@ bool dx_images_load(int list, int index, const char *name, bool transparent, uin
     bool ok = data && image_bmp(data, size, &img);
     free(data);
     if (!ok) {
-        streetchaves_log("cannot load the picture %s\n", name);
+        gamba_log("cannot load the picture %s\n", name);
         return false;
     }
     surface_t *s = &form.list[list].item[index].surface;

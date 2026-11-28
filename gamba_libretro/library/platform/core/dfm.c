@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "streetchaves/platform.h"
+#include "gamba/platform.h"
 
 /* Delphi's binary form (TPF0): components with their properties and
  * children; collection items are lists of properties */

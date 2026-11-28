@@ -1,7 +1,7 @@
 #include <ctype.h>
 #include <string.h>
 
-#include "streetchaves/platform.h"
+#include "gamba/platform.h"
 
 typedef struct {
     const uint8_t *exe;

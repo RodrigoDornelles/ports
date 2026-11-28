@@ -6,8 +6,8 @@
 
 #include "libretro.h"
 
-#include "streetchaves/game.h"
-#include "streetchaves/viewer.h"
+#include "gamba/streetchaves.h"
+#include "gamba/viewer.h"
 
 /* DXTimer1.Interval: the game's tick, the frame here; 0 ran it as often as
  * the display allowed */
@@ -41,7 +41,7 @@ static bool contains(const blob_t *b, const char *s)
     return false;
 }
 
-void streetchaves_log(const char *fmt, ...)
+void gamba_log(const char *fmt, ...)
 {
     char line[1024];
     va_list ap;
@@ -49,12 +49,12 @@ void streetchaves_log(const char *fmt, ...)
     vsnprintf(line, sizeof line, fmt, ap);
     va_end(ap);
     if (log_cb)
-        log_cb(RETRO_LOG_INFO, "[streetchaves] %s", line);
+        log_cb(RETRO_LOG_INFO, "[gamba] %s", line);
     else
-        fprintf(stderr, "[streetchaves] %s", line);
+        fprintf(stderr, "[gamba] %s", line);
 }
 
-void streetchaves_notify(const char *text)
+void gamba_notify(const char *text)
 {
     struct retro_message msg = { text, 300 };
     if (environ_cb)
@@ -98,7 +98,7 @@ void retro_set_input_state(retro_input_state_t cb) { input_state_cb = cb; }
 
 void retro_init(void)
 {
-    streetchaves_NimMain();
+    gamba_NimMain();
 }
 
 void retro_deinit(void) { }
@@ -106,7 +106,7 @@ void retro_deinit(void) { }
 void retro_get_system_info(struct retro_system_info *info)
 {
     memset(info, 0, sizeof *info);
-    info->library_name = "Street Chaves";
+    info->library_name = "CyberGamba";
     info->library_version = "0.1";
     info->valid_extensions = "exe|zip|rar";
     info->need_fullpath = true;
@@ -194,24 +194,33 @@ bool retro_load_game(const struct retro_game_info *game)
     if (!game || !game->path || !environ_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format))
         return false;
     if (!vfs_open(game->path)) {
-        streetchaves_log("no Chaves.exe in %s\n", game->path);
+        gamba_log("no exe in %s\n", game->path);
         return false;
     }
     size_t size;
     exe = vfs_load(vfs_exe(), &size);
     if (!exe) {
-        streetchaves_log("cannot read %s\n", vfs_exe());
+        gamba_log("cannot read %s\n", vfs_exe());
         vfs_close();
         return false;
     }
+    /* the game, known by a unit of its own */
     blob_t units;
-    if (!pe_resource(exe, size, 10, "PACKAGEINFO", &units)
-        || !contains(&units, "ChavesGolpes"))
-        streetchaves_log("%s does not look like Street Chaves (no ChavesGolpes unit)\n", vfs_exe());
+    bool known = pe_resource(exe, size, 10, "PACKAGEINFO", &units);
+    if (known && contains(&units, "Madrugaworld")) {
+        gamba_log("%s: Madruga World, not playable yet\n", vfs_exe());
+        gamba_notify("Madruga World is not playable yet");
+        free(exe);
+        exe = NULL;
+        vfs_close();
+        return false;
+    }
+    if (!known || !contains(&units, "ChavesGolpes"))
+        gamba_log("%s does not look like Street Chaves (no ChavesGolpes unit)\n", vfs_exe());
     if (!texts_load(exe, size))
-        streetchaves_log("%s: the texts were not found in its code\n", vfs_exe());
+        gamba_log("%s: the texts were not found in its code\n", vfs_exe());
     if (!form_create(exe, size))
-        streetchaves_log("%s: no form in it\n", vfs_exe());
+        gamba_log("%s: no form in it\n", vfs_exe());
     const char *save_dir = NULL;
     environ_cb(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &save_dir);
     config_open(save_dir);

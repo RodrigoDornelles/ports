@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "streetchaves/platform.h"
+#include "gamba/platform.h"
 
 #define MAX_KEYS 64
 

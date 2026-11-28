@@ -1,6 +1,6 @@
 #include <string.h>
 
-#include "streetchaves/delphix.h"
+#include "gamba/delphix.h"
 
 #define CHANNELS 32
 
