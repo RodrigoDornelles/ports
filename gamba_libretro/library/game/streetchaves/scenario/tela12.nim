@@ -5,8 +5,8 @@
 ## The keyboard moves the first player's letters and the joystick the
 ## second's, once for each player with a record, as the original did.
 
-import ../../platform/emu/pascal, ../../platform/delphix/delphix
-import ../v1/[chavesvar, chavestexto, chavescentrox]
+import ../../../platform/emu/pascal, ../../../platform/delphix/delphix
+import ../unit/[chavesvar, chavestexto, chavescentrox]
 
 proc tela12*() =
   let branco = RGB(255, 255, 255)

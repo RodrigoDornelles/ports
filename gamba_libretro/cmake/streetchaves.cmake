@@ -57,11 +57,11 @@ endif()
 file(COPY_FILE "${CMAKE_BINARY_DIR}/streetchaves/font.h"
     "${STREETCHAVES_INCLUDE_GENERATED}/streetchaves/font.h" ONLY_IF_DIFFERENT)
 
-# the x86 dumped into game/assembly.tar.xz (scripts/dump.nim), unpacked and
+# the x86 dumped into game/streetchaves/assembly/assembly.tar.xz (scripts/dump.nim), unpacked and
 # turned into C the games call (scripts/lift.nim): x86v1*.c and their
 # declarations for Nim, x86v1.nim; the archive or the lifter changing reconfigures
 dopo_nim_tool(streetchaves_lift "${STREETCHAVES_DIR}/scripts/lift.nim")
-set(STREETCHAVES_ASSEMBLY "${STREETCHAVES_DIR}/library/game/assembly.tar.xz")
+set(STREETCHAVES_ASSEMBLY "${STREETCHAVES_DIR}/library/game/streetchaves/assembly/assembly.tar.xz")
 set(STREETCHAVES_LIFTED "${CMAKE_BINARY_DIR}/streetchaves/lifted")
 set(streetchaves_unpacked "${CMAKE_BINARY_DIR}/streetchaves/assembly")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${STREETCHAVES_ASSEMBLY}")
@@ -148,7 +148,7 @@ if (EMSCRIPTEN)
         "description=Street Chaves 1.5A, the 2004 fan-made fighting game of the vila, in the browser."
         "root=../" "back=../"
         "title_before=Street " "title_accent=Chaves" "online=1" "content=${STREETCHAVES_CONTENT_URL}"
-        "image=https://raw.githubusercontent.com/RodrigoDornelles/ports/refs/heads/main/streetchaves_libretro/assets/320x200.png")
+        "image=https://raw.githubusercontent.com/RodrigoDornelles/ports/refs/heads/main/gamba_libretro/assets/320x200.png")
     dopo_www_page("${streetchaves_www}/cybergamba.html" "${STREETCHAVES_DIR}/www/cybergamba.html" "content=${STREETCHAVES_CONTENT_URL}")
     list(APPEND streetchaves_www_outputs "${streetchaves_www}/index.html" "${streetchaves_www}/cybergamba.html")
     add_custom_target(streetchaves_www ALL DEPENDS ${streetchaves_www_outputs})

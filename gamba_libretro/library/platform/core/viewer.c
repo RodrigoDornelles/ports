@@ -217,7 +217,7 @@ static const char *memo_name[MEMOS] = {
     "MemoNomes", "MemoTexto", "MemoConfig", "MemoFrases", "MemoDialogo", "MemoFinais", "MemoCenarios",
 };
 
-/* through game/v1 (streetchaves_v1_line), as the game will read them */
+/* through game/streetchaves (streetchaves_v1_line), as the game will read them */
 static void draw_texts(surface_t *s)
 {
     int idioma = v.index[TEXTOS] < MEMOS ? 1 : 2, memo = (int)(v.index[TEXTOS] % MEMOS);

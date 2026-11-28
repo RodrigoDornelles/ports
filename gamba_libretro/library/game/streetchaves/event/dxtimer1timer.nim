@@ -3,8 +3,8 @@
 ## frame; then what is drawn over every screen, and the input of the frame
 ## kept for the next. Screens not ported yet say so; the fight's is lifted.
 
-import ../../platform/emu/pascal, ../../platform/delphix/delphix
-import chavesvar, chavestexto, chavescentrox, lifted
+import ../../../platform/emu/pascal, ../../../platform/delphix/delphix
+import ../unit/[chavesvar, chavestexto, chavescentrox], ../assembly/lifted
 import ../scenario/[tela8, tela9, tela10, tela11, tela12]
 
 const

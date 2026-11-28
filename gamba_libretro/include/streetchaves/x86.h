@@ -1,7 +1,7 @@
 #pragma once
 
 /* The machine the Delphi code ran on, for the C that scripts/lift.nim makes
- * of game/assembly.tar.xz: the registers, the flags (kept as the last operation, read
+ * of game/streetchaves/assembly/assembly.tar.xz: the registers, the flags (kept as the last operation, read
  * when a jump asks), the x87 as doubles, a stack, and memory at the original
  * addresses, mapped onto the ports' own bytes (ChavesVar's, mainly). */
 

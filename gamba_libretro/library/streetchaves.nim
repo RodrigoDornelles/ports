@@ -3,7 +3,7 @@
 ## through include/streetchaves/game.h.
 
 import std/strutils
-import game/v1/v1
+import game/streetchaves/v1
 
 proc streetchaves_game_name(version: cint): cstring {.exportc, cdecl.} =
   case version

@@ -1,8 +1,8 @@
 ## tela 8: the records, the best ten rolling up over a blue gradient, the
 ## first blinking; after 280 frames, back to the opening
 
-import ../../platform/emu/pascal, ../../platform/delphix/delphix
-import ../v1/[chavesvar, chavestexto, chavescentrox]
+import ../../../platform/emu/pascal, ../../../platform/delphix/delphix
+import ../unit/[chavesvar, chavestexto, chavescentrox]
 
 proc tela8*() =
   for i in 0 .. 20:

@@ -1,7 +1,7 @@
 ## FormKeyDown, the keys Windows sent the form, as virtual key codes.
 
-import ../../platform/emu/pascal, ../../platform/delphix/delphix
-import chavesvar, chavescentrox
+import ../../../platform/emu/pascal, ../../../platform/delphix/delphix
+import ../unit/[chavesvar, chavescentrox]
 
 proc entrar(j: Lutador) =
   j.jogando := 1

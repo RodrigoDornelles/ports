@@ -1,9 +1,9 @@
-## The fight, lifted from the exe (game/assembly.tar.xz, scripts/lift.nim): tela 7
+## The fight, lifted from the exe (game/streetchaves/assembly/assembly.tar.xz, scripts/lift.nim): tela 7
 ## of DXTimer1Timer and the methods it calls, run on the form vcl.c lays out,
 ## with the methods already ported taking their calls back.
 
-import ../../platform/emu/[pascal, x86], ../../platform/delphix/delphix
-import chavesvar, chavescentrox, x86v1
+import ../../../platform/emu/[pascal, x86], ../../../platform/delphix/delphix
+import ../unit/[chavesvar, chavescentrox], x86v1
 
 proc int32(v: uint32): Integer = Integer(cast[int32](v))
 

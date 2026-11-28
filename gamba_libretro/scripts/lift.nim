@@ -1,4 +1,4 @@
-## lift: the x86 of game/assembly.tar.xz (scripts/dump.nim) as C, at build time.
+## lift: the x86 of game/streetchaves/assembly/assembly.tar.xz (scripts/dump.nim) as C, at build time.
 ##
 ## usage: lift <module> <dir> <dump.s>...
 ##

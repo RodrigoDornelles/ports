@@ -64,7 +64,7 @@ if (PORTS_USE_PRBOOMTV_LIBRETRO)
 endif()
 
 if (PORTS_USE_STREETCHAVES_LIBRETRO)
-    include(streetchaves_libretro/cmake/streetchaves.cmake)
+    include(gamba_libretro/cmake/streetchaves.cmake)
 endif()
 
 if (PORTS_USE_RETROARCH)

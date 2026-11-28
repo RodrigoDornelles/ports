@@ -1,8 +1,8 @@
 ## tela 9: continue? counting down from tempo, a second every 25 frames;
 ## at zero GAME OVER flashes in and, 150 frames later, the records
 
-import ../../platform/emu/pascal, ../../platform/delphix/delphix
-import ../v1/[chavesvar, chavestexto, chavescentrox]
+import ../../../platform/emu/pascal, ../../../platform/delphix/delphix
+import ../unit/[chavesvar, chavestexto, chavescentrox]
 
 proc tela9*() =
   for i in 0 .. 60:

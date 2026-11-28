@@ -8,8 +8,8 @@
 ## one, from one, after one, or between two (both left out, as the fades).
 
 import std/strutils
-import ../../platform/emu/pascal, ../../platform/delphix/delphix
-import ../v1/[chavesvar, chavestexto, chavescentrox, lifted]
+import ../../../platform/emu/pascal, ../../../platform/delphix/delphix
+import ../unit/[chavesvar, chavestexto, chavescentrox], ../assembly/lifted
 
 template c: int = int(contador)
 

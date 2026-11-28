@@ -1,8 +1,8 @@
 ## tela 11: the thanks after the last fight, the logo of the language's
 ## version; 200 frames later, GAME OVER (tela 9 with no time left)
 
-import ../../platform/emu/pascal, ../../platform/delphix/delphix
-import ../v1/[chavesvar, chavestexto, chavescentrox]
+import ../../../platform/emu/pascal, ../../../platform/delphix/delphix
+import ../unit/[chavesvar, chavestexto, chavescentrox]
 
 proc tela11*() =
   barra(0, 0, 400, 300, RGB(0, 0, 0))

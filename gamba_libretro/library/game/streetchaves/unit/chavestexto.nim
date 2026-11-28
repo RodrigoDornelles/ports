@@ -3,7 +3,7 @@
 ## Spanish). The lines are read from that code in the exe
 ## (platform/core/texts.c), so loading a language is choosing which to read.
 
-import ../../platform/emu/pascal
+import ../../../platform/emu/pascal
 
 type Memo* = enum
   MemoNomes, MemoTexto, MemoConfig, MemoFrases, MemoDialogo, MemoFinais, MemoCenarios
