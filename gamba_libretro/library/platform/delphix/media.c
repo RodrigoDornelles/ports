@@ -2,7 +2,6 @@
 #include <string.h>
 
 #include "gamba/delphix.h"
-#include "gamba/viewer.h"
 
 /* TMediaPlayer on a MIDI file through MCI: Open, Play, Stop, Rewind (a
  * seek to the start), Length and Position in ms. Played as the game's

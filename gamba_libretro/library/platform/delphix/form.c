@@ -2,7 +2,6 @@
 #include <string.h>
 
 #include "gamba/delphix.h"
-#include "gamba/viewer.h"
 
 typedef struct {
     surface_t surface;
@@ -24,6 +23,10 @@ static struct {
         sound_t *item;
         int count;
     } waves[DX_WAVE_LISTS];
+    struct {
+        char **line;
+        int count;
+    } memo[DX_MEMOS];
     surface_t screen;
     uint32_t input[DX_DEVICES], states[DX_DEVICES];
 } form;
@@ -40,6 +43,14 @@ static int named(const char *const *names, int n, const char *name)
 static void from_dfm(void *ctx, const dfm_item_t *item)
 {
     const form_layout_t *layout = ctx;
+    if (item->line) {
+        int m = named(layout->memos, DX_MEMOS, item->component);
+        if (m >= 0) {
+            form.memo[m].line = realloc(form.memo[m].line, (size_t)(form.memo[m].count + 1) * sizeof(char *));
+            form.memo[m].line[form.memo[m].count++] = strdup(item->line);
+        }
+        return;
+    }
     int i = named(layout->images, DX_FORM_IMAGES, item->component);
     if (i >= 0 && !*item->name) {
         image_t img;
@@ -81,6 +92,11 @@ void form_destroy(void)
     surface_free(&form.screen);
     for (int i = 0; i < DX_FORM_IMAGES; i++)
         image_free(&form.image[i]);
+    for (int m = 0; m < DX_MEMOS; m++) {
+        for (int i = 0; i < form.memo[m].count; i++)
+            free(form.memo[m].line[i]);
+        free(form.memo[m].line);
+    }
     for (int l = 0; l < DX_IMAGE_LISTS; l++) {
         for (int i = 0; i < form.list[l].count; i++)
             surface_free(&form.list[l].item[i].surface);
@@ -97,6 +113,16 @@ void form_destroy(void)
 image_t *form_image(int image)
 {
     return &form.image[image];
+}
+
+int form_memo_count(int memo)
+{
+    return form.memo[memo].count;
+}
+
+const char *form_memo_line(int memo, int index)
+{
+    return index >= 0 && index < form.memo[memo].count ? form.memo[memo].line[index] : "";
 }
 
 /* Picture.LoadFromFile: the picture is the file's, or stays as it was */
@@ -230,6 +256,12 @@ void dx_images_draw_alpha(int list, int index, int l, int t, int r, int b, int a
     const surface_t *s = dx_images_get(list, index);
     if (s)
         dx_draw_alpha(&form.screen, l, t, r, b, s, alpha);
+}
+
+void dx_waves_loop(int list, int index, bool looped)
+{
+    if (index >= 0 && index < form.waves[list].count)
+        form.waves[list].item[index].looped = looped;
 }
 
 /* Items[index].Play: each call plays the wave once more, over the others,

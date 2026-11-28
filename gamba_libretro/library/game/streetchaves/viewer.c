@@ -5,7 +5,6 @@
 #include "libretro.h"
 
 #include "gamba/streetchaves.h"
-#include "gamba/viewer.h"
 
 enum { LUTADORES, CENARIOS, ROSTOS, EFEITOS, ANIMACOES, EXE_IMAGES, SONS, FALAS, MUSICAS, EXE_WAVES, TEXTOS, ESTADO, FONTE, CATEGORIES };
 

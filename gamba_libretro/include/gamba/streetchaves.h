@@ -23,8 +23,13 @@ void texts_free(void);
 size_t texts_count(int language, int memo);
 const char *texts_line(int language, int memo, size_t index);
 
+/* browses what vfs_open found: the folders' pictures and waves, the exe's
+ * own, fighters sliced into frames as the game does, and the font */
+bool viewer_init(const uint8_t *exe, size_t size);
+void viewer_run(uint16_t buttons, surface_t *screen);
+void viewer_deinit(void);
+
 /* library/gamba.nim */
-void gamba_NimMain(void);
 const char *gamba_game_name(int version);
 const char *streetchaves_v1_line(int idioma, int memo, int index);
 void streetchaves_v1_create(void);

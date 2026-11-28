@@ -19,6 +19,8 @@
 ##                                        the pointers to the units' variables
 ##   .string <hex> <hex bytes>            a string literal its code points to
 ##   .table <hex> <hex>...                a case's jump table: where each value goes
+##   .import <hex> <dll>!<function>       a thunk of what the exe imports it
+##                                        calls (jmp [slot])
 
 import std/[algorithm, os, osproc, sequtils, sets, strformat, strutils, tables, tempfiles]
 
@@ -29,6 +31,7 @@ type
     data: string
     base: uint32
     sections: seq[Section]
+    imports: uint32
 
 proc u16(s: string, o: int): uint32 = uint32(s[o].uint8) or uint32(s[o + 1].uint8) shl 8
 proc u32(s: string, o: int): uint32 = u16(s, o) or u16(s, o + 2) shl 16
@@ -38,6 +41,7 @@ proc load(path: string): Exe =
   let nt = int(u32(result.data, 0x3c))
   let opt = nt + 24
   result.base = u32(result.data, opt + 28)
+  result.imports = result.base + u32(result.data, opt + 104)
   let count = int(u16(result.data, nt + 6))
   let first = opt + int(u16(result.data, nt + 20))
   for i in 0 ..< count:
@@ -52,6 +56,31 @@ proc bytesAt(e: Exe, va: uint32, n: int): string =
   ""
 
 proc code(e: Exe): Section = e.sections[0]
+
+proc cstr(e: Exe, va: uint32): string =
+  var a = va
+  while true:
+    let c = e.bytesAt(a, 1)
+    if c.len == 0 or c[0] == '\0': return
+    result.add c[0]
+    inc a
+
+## what the exe imports, by the IAT slot its address is put in: dll!name
+proc imported(e: Exe): Table[uint32, string] =
+  var d = e.imports
+  while true:
+    let desc = e.bytesAt(d, 20)
+    if desc.len < 20 or u32(desc, 12) == 0: return
+    let dll = e.cstr(e.base + u32(desc, 12)).toLowerAscii.replace(".dll", "")
+    let names = e.base + (if u32(desc, 0) != 0: u32(desc, 0) else: u32(desc, 16))
+    var k = 0'u32
+    while true:
+      let n = u32(e.bytesAt(names + 4 * k, 4), 0)
+      if n == 0: break
+      if (n and 0x8000_0000'u32) == 0:
+        result[e.base + u32(desc, 16) + 4 * k] = dll & "!" & e.cstr(e.base + n + 2)
+      inc k
+    d += 20
 proc bss(e: Exe, va: uint32): bool =
   for s in e.sections:
     if s.size == 0 and va >= s.va and va < s.va + max(s.vsize, 0x4000'u32): return true
@@ -99,14 +128,22 @@ proc main() =
     if named.len == 2: names[first] = named[1]
   proc inside(va: uint32): bool = ranges.anyIt(va >= it[0] and va < it[1])
 
-  # every call into the ranges, from the whole code section
+  # every call into the ranges, from the whole code section, but to the
+  # thunks of what the exe imports (jmp [slot]), which stay calls out
   let c = exe.code
+  let slots = exe.imported
+  var thunks: Table[uint32, string]
   var entries = initOrderedSet[uint32]()
   for r in ranges: entries.incl r[0]
+  let bytes = exe.bytesAt(c.va, int(c.size))
+  for o in 0 .. bytes.len - 6:
+    if bytes[o] == '\xff' and bytes[o + 1] == '\x25' and u32(bytes, o + 2) in slots:
+      thunks[c.va + uint32(o)] = slots[u32(bytes, o + 2)]
   for i in disasm(path, &"{c.va:x}", c.va + c.size):
     if i.text.startsWith("call "):
       let t = target(i.text)
       if t >= 0 and inside(uint32(t)): entries.incl uint32(t)
+  for t in thunks.keys: entries.excl t
 
   var done = initHashSet[uint32]()
   var queue = toSeq(entries)
@@ -120,6 +157,7 @@ proc main() =
     var pushed = initHashSet[uint32]()
     var exits = initOrderedSet[uint32]()
     var cases: OrderedTable[uint32, seq[uint32]]
+    var used = initOrderedSet[uint32]()
     while reach.len > 0 or pushed.len > 0:
       if reach.len == 0:
         for p in pushed:
@@ -138,8 +176,10 @@ proc main() =
       if next notin known:
         for j in disasm(path, &"{next:x}", next + 0x200): known[j.va] = j
       let t = target(i.text)
+      if t >= 0 and uint32(t) in thunks and m in ["call", "jmp"]:
+        used.incl uint32(t)
       if m == "call":
-        if t >= 0 and inside(uint32(t)) and uint32(t) notin done: queue.add uint32(t)
+        if t >= 0 and inside(uint32(t)) and uint32(t) notin done and uint32(t) notin thunks: queue.add uint32(t)
         if inside(next): reach.add next else: exits.incl next
       elif m == "jmp" and t < 0:
         # a case: cmp r, n; ja default; jmp [r*4+table], the n+1 targets inline
@@ -153,6 +193,8 @@ proc main() =
         cases[table] = toSeq(0 ..< n).mapIt(u32(bytes, 4 * it))
         for x in cases[table]:
           if inside(x): reach.add x else: exits.incl x
+      elif m == "jmp" and uint32(t) in thunks:
+        discard
       elif m == "jmp":
         if inside(uint32(t)): reach.add uint32(t) else: exits.incl uint32(t)
       elif m == "ret":
@@ -162,7 +204,7 @@ proc main() =
         if inside(next): reach.add next else: exits.incl next
       else:
         # push of a label: Delphi's finally returns there with ret
-        if m == "push" and t >= int64(entry) and t < int64(entry) + 0x20000 and
+        if m == "push" and t >= int64(entry) and t < int64(entry) + 0x20000 and t < int64(c.va + c.size) and
             u32(exe.bytesAt(uint32(t) - 8, 4) & "\0\0\0\0", 0) != 0xFFFF_FFFF'u32:
           pushed.incl uint32(t)
         if inside(next): reach.add next else: exits.incl next
@@ -188,6 +230,8 @@ proc main() =
     for a in strs:
       let n = int(u32(exe.bytesAt(a - 4, 4), 0))
       lines.add &".string {a:x} " & exe.bytesAt(a, n).toHex.toLowerAscii
+    for a in used:
+      lines.add &".import {a:x} {thunks[a]}"
     for a, ts in cases:
       lines.add &".table {a:x} " & ts.mapIt(&"{it:x}").join(" ")
     let name = names.getOrDefault(entry, &"f{entry:x}")

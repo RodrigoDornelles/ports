@@ -1,15 +1,17 @@
 # CyberGamba core for Libretro
 
-> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004) and Madruga World (2003) play, Madruga World without its MIDI music yet.
+> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004), Madruga World (2003) and Chaves Arena (2006) play; Madruga World without its MIDI music yet, Chaves Arena only with a frontend that gives OpenGL ES 2.0.
 
-Load the game's exe (`Chaves.exe`, `Madrugaworld.exe`) from its folder, or a `.zip` or `.rar` (RAR 1.5 to 5, through [dmc_unrar](https://github.com/DrMcCoy/dmc_unrar), GPL-2.0-or-later) holding that folder. The core reads the pictures and waves of the folders and of the exe itself; nothing of the game is in this repository.
+Load the game's exe (`Chaves.exe`, `Madrugaworld.exe`, `ChavesArena.exe`) from its folder, or a `.zip` or `.rar` (RAR 1.5 to 5, through [dmc_unrar](https://github.com/DrMcCoy/dmc_unrar), GPL-2.0-or-later) holding that folder. The core reads the pictures and waves of the folders and of the exe itself; nothing of the game is in this repository.
 
 ## Layout
 
-- `library/platform/core/`: libretro, the game's files (folder, zip or rar, names without case), the exe's resources and form, BMP and WAV, and the game's texts read from the code that filled its memos (`texts.c`).
+- `library/platform/core/`: libretro, which knows a game only by its descriptor (`include/gamba/game.h`: the unit that detects it, its display, options, pads and frames), the games' list (`games.c`), the game's files (folder, zip or rar, names without case), the exe's resources and form, BMP and WAV.
+- `library/game/<game>/game.c`: a game's descriptor, its unit, controls and options; `form.c` what its form's fields are.
 - `library/platform/delphix/`: what the game got from DelphiX and Windows: 16-bit surfaces, GDI canvas and text, DirectSound mixing.
+- `library/platform/opengl/`: what the games got from opengl32.dll and glu32.dll: OpenGL 1.1's fixed pipeline, immediate mode and display lists (`opengl32.c`) drawn through the frontend's OpenGL ES 2 context (`context.c`) with the game's shaders (`library/game/<game>/shaders/`), GDI's text over it, and GLTexture's LoadTexture (`texture.c`, the exe's JPEG and TGA resources).
 - `library/platform/emu/`: what runs Delphi's code: `pascal.nim` gives its integer and RTL semantics to the Nim ports, `x86.c` and `vcl.c` its RTL, VCL and DelphiX to the lifted x86 (`include/gamba/x86.h`).
-- `library/game/streetchaves/`: the original releases in Nim, `unit/` the Delphi units (ChavesVar, ChavesTexto, ChavesCentroX), `event/` TForm1's handlers (DXTimer1Timer, FormKeyDown); `library/gamba.nim` builds every game into one static library linked into the core.
+- `library/game/streetchaves/`: its texts read from the code that filled its memos (`texts.c`), its settings (`config.c`), the asset viewer (`viewer.c`), and the original releases in Nim, `unit/` the Delphi units (ChavesVar, ChavesTexto, ChavesCentroX), `event/` TForm1's handlers (DXTimer1Timer, FormKeyDown); `library/gamba.nim` builds every game into one static library linked into the core.
 - `library/game/streetchaves/scenario/`: the screens of DXTimer1Timer ported one a file (`tela8.nim`: the records, `tela9.nim`: continue and game over, `tela10.nim`: the fifteen endings, each a script in a small DSL over the frame, `tela11.nim`: the thanks, `tela12.nim`: a new record's name).
 
 The fight (tela 7 of DXTimer1Timer, the methods it calls and ChavesGolpes' tables of moves, thousands of plain ifs) is not ported by hand: `library/game/streetchaves/assembly/dump.tar.xz` holds its x86 as `scripts/dump.nim` took it from the exe, one `.s` a function, and the build unpacks it and turns it into C with `scripts/lift.nim` (`x86sc_<function>.c`), over the machine of `include/gamba/x86.h` whose memory is ChavesVar's bytes. Its calls out go to Delphi's RTL (`library/platform/emu/x86.c`), to the VCL and DelphiX over a form laid out as objects (`library/platform/emu/vcl.c`), or back to the methods ported in Nim (`library/game/streetchaves/assembly/lifted.nim`). Those routines are named in `include/gamba/x86.h` (`RTL_Random`, `VCL_ItemDraw`...) and each game's `assembly/symbols` says where they are in its exe, a line each (`402a1c RTL_Random`), so the lifted C reads `x86_rtl(RTL_Random)`; a call left as an address is to a routine not done yet. To dump again:
@@ -44,3 +46,13 @@ The font is [Comic Relief](https://github.com/loudifier/Comic-Relief) (OFL), met
 The game runs its resolution screen, its opening, the fighter selection and the one player ladder, then stops at the screens not ported yet. The core option `streetchaves-control` picks how the RetroPad plays, for both players. **modern**, the default, follows RetroArch's keyboard (B on Z, A on X) so the keys are the 2004 ones: B light punch, A light kick, X strong punch, Y strong kick (the web page puts X and Y on C and V); out of the fight A confirms and B goes back as SELECT does, A or START put a coin in and start wherever a player may enter, SELECT opens the settings. **arcade**, as in 2004: the same blows, B (Z) confirming as Z did; SELECT inserts a coin (the 5 key) and START, the 1 or 2 key, starts only with one. **single**, one button: A is any of the four blows, picked when pressed, and confirms out of the fight; B, X and Y do nothing.
 
 The core option `streetchaves-nivel` is the difficulty, the game's Nivel (1 to 8, 4 by default), in place of the one it saved. `streetchaves-viewer` opens an asset viewer instead: L/R change folder, left/right the item, up/down the fighter frame (sliced as the game does) or the text lines, A mirrors or plays, B stops, X shows the color key, START animates.
+
+Chaves Arena (`library/game/chavesarena/`, lifted as `x86ca_<function>.c`) is dumped whole, its seventeen game units, the import thunks it calls named by the exe's import table (`.import` in the dumps, `opengl32!glBegin OPENGL_glBegin` in its `symbols`):
+
+```
+dump ChavesArena.exe library/game/chavesarena/assembly/dump.tar.xz 464328-4bc70c \
+  4b9a84-4b9b00=GLInit 4b9b00-4b9b80=Draw 4bad7c-4badd0=FormCreate 4bb144-4bb190=FormKeyDown 4bc4cc-4bc520=DXTimer1Timer \
+  468bcc-468bcd=init468bcc 46f488-46f489=init46f488 ... (every game unit's initialization, from the exe's init table)
+```
+
+Building with `-DX86_TRACE` makes the lifted code keep where it is, for `x86: ...` failures to say at which original instruction.

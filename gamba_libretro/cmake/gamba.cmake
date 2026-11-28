@@ -57,6 +57,23 @@ endif()
 file(COPY_FILE "${CMAKE_BINARY_DIR}/gamba/font.h"
     "${GAMBA_INCLUDE_GENERATED}/gamba/font.h" ONLY_IF_DIFFERENT)
 
+# a game's shaders (game/<game>/shaders/*.glsl), embedded as strings named
+# after their files into gamba/<game>_shaders.h
+foreach(game chavesarena)
+    file(GLOB shaders CONFIGURE_DEPENDS "${GAMBA_DIR}/library/game/${game}/shaders/*.glsl")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${shaders})
+    execute_process(
+        COMMAND "${dopo_xxd_TOOL}" ${shaders}
+        OUTPUT_FILE "${CMAKE_BINARY_DIR}/gamba/${game}_shaders.h"
+        RESULT_VARIABLE result
+        ERROR_VARIABLE output)
+    if (result)
+        message(FATAL_ERROR "gamba: failed to embed the shaders of ${game}\n${output}")
+    endif()
+    file(COPY_FILE "${CMAKE_BINARY_DIR}/gamba/${game}_shaders.h"
+        "${GAMBA_INCLUDE_GENERATED}/gamba/${game}_shaders.h" ONLY_IF_DIFFERENT)
+endforeach()
+
 # the x86 each game dumped into game/<game>/assembly/dump.tar.xz
 # (scripts/dump.nim), unpacked and turned into C the games call
 # (scripts/lift.nim) with the routines' addresses its assembly/symbols names:
@@ -66,7 +83,7 @@ dopo_nim_tool(gamba_lift "${GAMBA_DIR}/scripts/lift.nim")
 set(GAMBA_LIFTED "${CMAKE_BINARY_DIR}/gamba/lifted")
 set(gamba_lifted "")
 file(MAKE_DIRECTORY "${GAMBA_LIFTED}")
-foreach(game streetchaves=x86sc madrugaworld=x86mw)
+foreach(game streetchaves=x86sc madrugaworld=x86mw chavesarena=x86ca)
     string(REPLACE "=" ";" game "${game}")
     list(GET game 0 name)
     list(GET game 1 module)
@@ -112,6 +129,8 @@ set_target_properties(gamba_unrar PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 file(GLOB_RECURSE gamba_files CONFIGURE_DEPENDS "${GAMBA_DIR}/library/*.c")
 list(APPEND gamba_files ${gamba_lifted})
+# the original's own comparisons always true (a byte <= 255) stay as they were
+set_source_files_properties(${gamba_lifted} PROPERTIES COMPILE_OPTIONS -Wno-type-limits)
 
 if (EMSCRIPTEN)
     # RetroArch's web player links one archive: the games' and dmc_unrar's
@@ -127,7 +146,7 @@ target_include_directories(gamba_libretro PRIVATE "${GAMBA_DIR}/include" "${GAMB
 target_include_directories(gamba_libretro SYSTEM PRIVATE "${GAMBA_LIBRETRO_DIR}" "${GAMBA_STB_DIR}")
 target_compile_definitions(gamba_libretro PRIVATE _DEFAULT_SOURCE)
 target_compile_options(gamba_libretro PRIVATE -Wall -Wextra -fwrapv)
-target_link_libraries(gamba_libretro PRIVATE gamba_game gamba_unrar m)
+target_link_libraries(gamba_libretro PRIVATE gamba_game gamba_unrar m ${CMAKE_DL_LIBS})
 set_target_properties(gamba_libretro PROPERTIES
     C_EXTENSIONS OFF
     PREFIX ""

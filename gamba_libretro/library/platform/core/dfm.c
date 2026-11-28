@@ -88,8 +88,21 @@ static void value(reader_t *r, value_t *v)
     case VA_CURRENCY: case VA_DATE: case VA_INT64: case VA_DOUBLE: take(r, 8); break;
     case VA_STRING: case VA_IDENT: str(r, v->s, sizeof v->s); break;
     case VA_TRUE: v->i = 1; break;
-    case VA_LSTRING: case VA_UTF8STRING: take(r, u32(r)); break;
-    case VA_WSTRING: take(r, 2 * (size_t)u32(r)); break;
+    case VA_LSTRING: case VA_UTF8STRING: {
+        size_t n = u32(r);
+        const uint8_t *s = take(r, n);
+        snprintf(v->s, sizeof v->s, "%.*s", s ? (int)n : 0, s ? (const char *)s : "");
+        break;
+    }
+    case VA_WSTRING: { /* the code page's characters, Latin-1's */
+        size_t n = u32(r);
+        const uint8_t *s = take(r, 2 * n);
+        size_t k = 0;
+        for (size_t i = 0; s && i < n && k + 1 < sizeof v->s; i++)
+            v->s[k++] = s[2 * i + 1] ? '?' : (char)s[2 * i];
+        v->s[k] = 0;
+        break;
+    }
     case VA_BINARY:
         v->blob.size = u32(r);
         v->blob.data = take(r, v->blob.size);
@@ -161,6 +174,16 @@ static void component(reader_t *r)
         value_t v;
         str(r, prop, sizeof prop);
         snprintf(r->component, sizeof r->component, "%s", name);
+        if (!strcmp(prop, "Lines.Strings") && peek(r) == VA_LIST) {
+            byte(r);
+            while (!r->bad && peek(r) != VA_NULL) {
+                value(r, &v);
+                dfm_item_t item = { .component = name, .name = "", .line = v.s };
+                r->fn(r->ctx, &item);
+            }
+            byte(r);
+            continue;
+        }
         value(r, &v);
         if (!strcmp(prop, "Picture.Data") && v.type == VA_BINARY) {
             dfm_item_t item = { .component = name, .name = "", .data = v.blob };

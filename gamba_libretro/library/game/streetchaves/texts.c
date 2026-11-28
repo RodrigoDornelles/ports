@@ -4,7 +4,6 @@
 
 #include "gamba/platform.h"
 #include "gamba/streetchaves.h"
-#include "gamba/viewer.h"
 
 /* ChavesTexto clears the seven memos (7x call [edx+0CCh]), then tests its
  * language (cmp byte [ebp-1],1; jne Spanish) and adds every line with

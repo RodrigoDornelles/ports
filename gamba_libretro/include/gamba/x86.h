@@ -55,6 +55,24 @@ enum {
     VCL_TextOut, VCL_FontColor, VCL_FontName, VCL_SetLeft, VCL_SetTop, VCL_SetWidth, VCL_SetHeight,
     VCL_Terminate, VCL_TimerEnabled, VCL_TimerInterval, VCL_SoundInitialize, VCL_Flip,
     VCL_MediaOpen, VCL_MediaPlay, VCL_MediaStop, VCL_MediaRewind, VCL_MediaLength, VCL_MediaPosition,
+    RTL_LlMod, RTL_IOTest, RTL_ReadLn, RTL_WriteLn, RTL_StrToFloat, RTL_ReadLString, RTL_Write0Long,
+    RTL_FormatFloat, RTL_GetBValue, RTL_GetGValue, RTL_GetRValue, RTL_Write0Char, RTL_UpperCase,
+    RTL_ReadExt, RTL_ReadLong, RTL_Time, RTL_CloseText, RTL_FlushText, RTL_AssignText, RTL_StrToInt,
+    RTL_ResetText, RTL_LStrToString, RTL_PStrNCpy, RTL_TimeToStr, RTL_DecodeTime, RTL_EncodeTime,
+    RTL_RewriteText, VCL_FormCanvas, VCL_WaveVolume, VCL_ScreenWidth, VCL_ScreenHeight,
+    VCL_SetColor, VCL_WaveLooped, VCL_WaveLoadFile, VCL_Handle, VCL_CollectionAdd,
+    GLTEXTURE_LoadTexture,
+    /* what the exe imports, named dll!function in the symbols */
+    OPENGL_glEnable, OPENGL_glDisable, OPENGL_glAlphaFunc, OPENGL_glBegin, OPENGL_glEnd,
+    OPENGL_glVertex3f, OPENGL_glVertex3d, OPENGL_glVertex3s, OPENGL_glColor3f, OPENGL_glColor3ub,
+    OPENGL_glColor4f, OPENGL_glColor4ub, OPENGL_glTexCoord2f, OPENGL_glNormal3f,
+    OPENGL_glTranslatef, OPENGL_glTranslated, OPENGL_glRotatef, OPENGL_glRotated,
+    OPENGL_glLoadIdentity, OPENGL_glMatrixMode, OPENGL_glFrustum, OPENGL_glGetDoublev,
+    OPENGL_glBindTexture, OPENGL_glLightfv, OPENGL_glMaterialfv, OPENGL_glLineWidth,
+    OPENGL_glPolygonMode, OPENGL_glCullFace, OPENGL_glBlendFunc, OPENGL_glClearColor,
+    OPENGL_glClear, OPENGL_glGenLists, OPENGL_glNewList, OPENGL_glEndList, OPENGL_glCallList,
+    OPENGL_wglCreateContext, OPENGL_wglMakeCurrent, OPENGL_wglGetCurrentDC, GDI_ChoosePixelFormat,
+    GDI_SetPixelFormat, GDI_SwapBuffers, USER_GetDC, WINMM_joyGetPos,
 };
 
 /* a call out of the lifted code: to a hook if one was given for the
@@ -72,7 +90,11 @@ bool vcl_call(uint32_t target);
  * its published fields is, the game's, a table ending at a field 0; the
  * input DXInput1.Update reads into them, the language of the memos' Lines,
  * and DXTimer1: whether it runs, its Interval if the code set one */
-enum { FIELD_OTHER, FIELD_DXDRAW, FIELD_DXINPUT, FIELD_IMAGES, FIELD_WAVES, FIELD_MEMO, FIELD_IMAGE, FIELD_PLAYER };
+enum {
+    FIELD_OTHER, FIELD_DXDRAW, FIELD_DXINPUT, FIELD_IMAGES, FIELD_WAVES, FIELD_MEMO, FIELD_IMAGE, FIELD_PLAYER,
+    /* a memo with the Lines its DFM has (form_memo_line), not the code's */
+    FIELD_LINES,
+};
 typedef struct {
     uint32_t field;
     int kind, index;
@@ -82,11 +104,21 @@ void vcl_input(void);
 void vcl_language(int language);
 bool vcl_timer(int *interval);
 
+/* where the lifted code is, for x86_fail to say, built with X86_TRACE */
+#ifdef X86_TRACE
+extern uint32_t x86_pc;
+#define X86_PC(at) (x86_pc = (at))
+#else
+#define X86_PC(at) ((void)0)
+#endif
+
 /* runs fn, false if the lifted code failed in it (x86_fail) */
 bool x86_call(void (*fn)(void));
 
 /* AnsiStrings the lifted code makes live in a heap emptied each frame */
 void x86_heap_reset(void);
+/* the ms of the day Time reads, from where a frame starts */
+void x86_clock(uint32_t ms);
 uint32_t x86_string_new(const char *text, uint32_t len);
 const char *x86_string(uint32_t at, uint32_t *len);
 _Noreturn void x86_fail(const char *what, uint32_t at);

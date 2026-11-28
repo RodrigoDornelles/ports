@@ -22,8 +22,10 @@
  *             TBitmaps'; their font at +100h, pen +200h, brush +300h
  *   52000000  the TBitmaps the code creates, 100h apiece
  *   58000000  the lists' items, 4000h a list, 40h an item; an item's
- *             Picture (+20h) is itself+30h, its own bitmap
- *   5F000000  the classes the code calls virtually, its methods */
+ *             Picture (+20h) is itself+30h, its own bitmap, a wave's Wave
+ *             (+3Ch) itself
+ *   5F000000  the classes the code calls virtually, its methods; the
+ *             form's do nothing */
 
 #define OBJECTS 0x50000000u
 #define FORM OBJECTS
@@ -44,6 +46,7 @@
 #define CLASSES 0x5f000000u
 #define LISTS (DX_IMAGE_LISTS + DX_WAVE_LISTS)
 #define MAX_BITMAPS 64
+#define DFM_LINES 8
 
 /* the canvases: the screen's, then each TImage's, then each TBitmap's */
 #define CANVAS_IMAGE(i) (1 + (i))
@@ -54,13 +57,15 @@
 enum {
     STRINGS_GET = 0x7f000001, STRINGS_COUNT, GRAPHIC_EMPTY,
     BITMAP_EMPTY, BITMAP_HEIGHT, BITMAP_WIDTH, BITMAP_SET_HEIGHT, BITMAP_SET_TRANSPARENT, BITMAP_SET_WIDTH,
+    FORM_METHOD,
 };
 #define VMT_STRINGS CLASSES
 #define VMT_GRAPHIC (CLASSES + 0x100u)
 #define VMT_BITMAP (CLASSES + 0x200u)
+#define VMT_FORM (CLASSES + 0x300u)
 
 static uint8_t objects[0x20000], canvas_objects[CANVAS_COUNT * 0x400], bitmap_objects[MAX_BITMAPS * 0x100],
-    classes[0x300], items[LISTS * 0x4000];
+    classes[0x500], items[LISTS * 0x4000];
 static const vcl_component_t *slots[SLOTS];
 static uint32_t input;
 static int language = 1;
@@ -102,6 +107,9 @@ void vcl_create(const vcl_component_t *components)
     bitmap_count = 0;
     timer.enabled = true;
     timer.interval = -1;
+    put(FORM, VMT_FORM);
+    for (uint32_t m = 0; m < 0x200; m += 4)
+        put(VMT_FORM + m, FORM_METHOD);
     put(FORM + 0x38, (uint32_t)dx_screen()->w);
     put(FORM + 0x3c, (uint32_t)dx_screen()->h);
     for (const vcl_component_t *c = components; c->field; c++) {
@@ -118,9 +126,12 @@ void vcl_create(const vcl_component_t *components)
         case FIELD_IMAGES: put(at + 0x28, COLLECTION((uint32_t)c->index)); break;
         case FIELD_WAVES: put(at + 0x28, COLLECTION(DX_IMAGE_LISTS + (uint32_t)c->index)); break;
         case FIELD_MEMO:
-            put(at + 0x208, LINES((uint32_t)c->index));
-            put(LINES((uint32_t)c->index), VMT_STRINGS);
+        case FIELD_LINES: {
+            uint32_t m = (uint32_t)c->index + (c->kind == FIELD_LINES ? DFM_LINES : 0);
+            put(at + 0x208, LINES(m));
+            put(LINES(m), VMT_STRINGS);
             break;
+        }
         case FIELD_IMAGE: put(at + 0x128, at + 0x200); break;
         }
     }
@@ -146,6 +157,7 @@ void vcl_create(const vcl_component_t *components)
         for (uint32_t i = 0; i < 256; i++) {
             put(ITEM(l, i) + 0x20, ITEM(l, i) + 0x30);
             put(ITEM(l, i) + 0x30, VMT_GRAPHIC);
+            put(ITEM(l, i) + 0x3c, ITEM(l, i));
         }
 }
 
@@ -313,13 +325,16 @@ bool vcl_call(uint32_t target)
         return true;
     case STRINGS_GET: { /* Lines[i] */
         int memo = (int)((r[X86_EAX] - LINES(0)) / 0x100u);
-        const char *line = texts_line(language, memo, r[X86_EDX]);
+        const char *line = memo >= DFM_LINES ? form_memo_line(memo - DFM_LINES, (int)r[X86_EDX])
+                                             : texts_line(language, memo, r[X86_EDX]);
         wr32(r[X86_ECX], x86_string_new(line, (uint32_t)strlen(line)));
         return true;
     }
-    case STRINGS_COUNT:
-        r[X86_EAX] = (uint32_t)texts_count(language, (int)((r[X86_EAX] - LINES(0)) / 0x100u));
+    case STRINGS_COUNT: {
+        int memo = (int)((r[X86_EAX] - LINES(0)) / 0x100u);
+        r[X86_EAX] = (uint32_t)(memo >= DFM_LINES ? form_memo_count(memo - DFM_LINES) : (int)texts_count(language, memo));
         return true;
+    }
     case VCL_InputUpdate: /* DXInput1.Update */
         dx_input_update();
         vcl_input();
@@ -327,6 +342,7 @@ bool vcl_call(uint32_t target)
     case VCL_SurfaceCanvas:
         r[X86_EAX] = CANVAS(0);
         return true;
+    case FORM_METHOD: /* the window's own (Repaint, Show...): it stays as it is */
     case VCL_CanvasRelease:
     case VCL_FontName: /* Comic Sans MS is all the games ask for */
     case VCL_SetLeft:
@@ -413,12 +429,58 @@ bool vcl_call(uint32_t target)
         drop(4);
         return true;
     }
-    case VCL_Draw: { /* Canvas.Draw(X, Y, Graphic): a TBitmap */
+    case VCL_Draw: { /* Canvas.Draw(X, Y, Graphic): a TBitmap, or a TImage's
+                      * picture, transparent by its bottom left pixel */
         int b = bitmap_of(arg(0));
+        const vcl_component_t *k = slot(arg(0) - 0x200);
         if (!img && b >= 0)
             canvas_draw(dx_screen(), (int32_t)r[X86_EDX], (int32_t)r[X86_ECX], &bitmaps[b].image,
                 bitmaps[b].transparent, bitmaps[b].color);
+        else if (!img && k && k->kind == FIELD_IMAGE) {
+            const image_t *p = form_image(k->index);
+            canvas_draw(dx_screen(), (int32_t)r[X86_EDX], (int32_t)r[X86_ECX], p, true, canvas_pixel(p, 0, p->h - 1));
+        }
         drop(4);
+        return true;
+    }
+    case VCL_FormCanvas: /* the window's, drawn over what OpenGL drew */
+        r[X86_EAX] = CANVAS(0);
+        return true;
+    case VCL_ScreenWidth:
+        r[X86_EAX] = (uint32_t)dx_screen()->w;
+        return true;
+    case VCL_ScreenHeight:
+        r[X86_EAX] = (uint32_t)dx_screen()->h;
+        return true;
+    case VCL_Handle:
+        r[X86_EAX] = 1;
+        return true;
+    case VCL_SetColor:
+    case VCL_WaveVolume:
+        return true;
+    case VCL_CollectionAdd: { /* Items.Add: the new item */
+        int l = list_of(r[X86_EAX]);
+        int n = l < DX_IMAGE_LISTS ? dx_images_add(l) : dx_waves_add(l - DX_IMAGE_LISTS);
+        r[X86_EAX] = ITEM((uint32_t)l, (uint32_t)n - 1);
+        return true;
+    }
+    case VCL_WaveLoadFile: /* Items[i].Wave.LoadFromFile(FileName) */
+        item_of(r[X86_EAX], &list, &index);
+        text_of(r[X86_EDX], text, sizeof text);
+        dx_waves_load(list - DX_IMAGE_LISTS, index, text);
+        return true;
+    case VCL_WaveLooped:
+        item_of(r[X86_EAX], &list, &index);
+        dx_waves_loop(list - DX_IMAGE_LISTS, index, r[X86_EDX] & 0xff);
+        return true;
+    case WINMM_joyGetPos: { /* joyGetPos(id, info): the joystick's, its four buttons */
+        uint32_t s = dx_input_states(DX_JOYSTICK), info = arg(1);
+        wr32(info, s & 4 ? 0 : s & 8 ? 65535 : 32767);
+        wr32(info + 4, s & 1 ? 0 : s & 2 ? 65535 : 32767);
+        wr32(info + 8, 32767);
+        wr32(info + 12, s >> 4 & 15);
+        drop(8);
+        r[X86_EAX] = 0;
         return true;
     }
     case VCL_ImageCanvas: { /* TImage.Canvas */

@@ -80,12 +80,13 @@ static bool find(const pe_t *pe, uint32_t dir, unsigned id, const char *name, bo
     return false;
 }
 
-bool pe_resource(const uint8_t *exe, size_t size, unsigned type, const char *name, blob_t *out)
+static bool resource(const uint8_t *exe, size_t size, unsigned type, const char *type_name, const char *name,
+    blob_t *out)
 {
     pe_t pe;
     uint32_t types, names, data;
     if (!open_pe(&pe, exe, size)
-        || !find(&pe, 0, type, NULL, false, &types)
+        || !find(&pe, 0, type, type_name, false, &types)
         || !find(&pe, types, 0, name, false, &names)
         || !find(&pe, names, 0, NULL, true, &data))
         return false;
@@ -121,4 +122,14 @@ bool pe_code(const uint8_t *exe, size_t size, blob_t *code, uint32_t *va)
         }
     }
     return false;
+}
+
+bool pe_resource(const uint8_t *exe, size_t size, unsigned type, const char *name, blob_t *out)
+{
+    return resource(exe, size, type, NULL, name, out);
+}
+
+bool pe_named_resource(const uint8_t *exe, size_t size, const char *type, const char *name, blob_t *out)
+{
+    return resource(exe, size, 0, type, name, out);
 }

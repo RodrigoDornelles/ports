@@ -60,10 +60,11 @@ void canvas_text_out(surface_t *dst, int x, int y, uint32_t color, int size, con
 #define DX_FORM_IMAGES 24
 #define DX_IMAGE_LISTS 16
 #define DX_WAVE_LISTS 4
+#define DX_MEMOS 8
 
 typedef struct {
     int width, height;
-    const char *images[DX_FORM_IMAGES], *lists[DX_IMAGE_LISTS], *waves[DX_WAVE_LISTS];
+    const char *images[DX_FORM_IMAGES], *lists[DX_IMAGE_LISTS], *waves[DX_WAVE_LISTS], *memos[DX_MEMOS];
 } form_layout_t;
 
 /* TDXInput: the keyboard (player 1) and the joystick (player 2), each a set
@@ -79,6 +80,7 @@ void dx_images_stretch(int list, int index, int l, int t, int r, int b);
 void dx_images_rotate(int list, int index, int x, int y, int w, int h, double cx, double cy, int angle);
 void dx_waves_play(int list, int index);
 void dx_waves_stop(int list, int index);
+void dx_waves_loop(int list, int index, bool looped);
 void dx_terminate(void);
 bool dx_terminated(void);
 void dx_input_set(int device, uint32_t states);
@@ -86,6 +88,9 @@ void dx_input_update(void);
 uint32_t dx_input_states(int device);
 void form_destroy(void);
 image_t *form_image(int image);
+/* a TMemo's Lines as its DFM gives them */
+int form_memo_count(int memo);
+const char *form_memo_line(int memo, int index);
 bool form_image_load(int image, const char *name);
 void form_image_resize(int image, int w, int h);
 int dx_images_add(int list);

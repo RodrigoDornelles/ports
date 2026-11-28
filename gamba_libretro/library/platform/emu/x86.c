@@ -3,8 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "gamba/opengl.h"
 #include "gamba/platform.h"
-#include "gamba/viewer.h"
 #include "gamba/x86.h"
 
 #define STACK_TOP 0x00110000u
@@ -67,10 +67,18 @@ bool x86_call(void (*fn)(void))
     return true;
 }
 
+#ifdef X86_TRACE
+uint32_t x86_pc;
+#endif
+
 _Noreturn void x86_fail(const char *what, uint32_t at)
 {
     char text[128];
+#ifdef X86_TRACE
+    snprintf(text, sizeof text, "x86: %s at %08x (code at %08x)", what, at, x86_pc);
+#else
     snprintf(text, sizeof text, "x86: %s at %08x", what, at);
+#endif
     gamba_log("%s\n", text);
     if (!catcher)
         abort();
@@ -147,6 +155,177 @@ static void concat(uint32_t dest, const uint32_t *parts, int n)
 static void set_string(uint32_t dest, const char *text)
 {
     wr32(dest, x86_string_new(text, (uint32_t)strlen(text)));
+}
+
+static void get_string(uint32_t at, char *buf, size_t size)
+{
+    uint32_t n;
+    const char *s = x86_string(at, &n);
+    snprintf(buf, size, "%.*s", (int)n, s);
+}
+
+/* the ms of the day the games' Time reads: set where each frame starts,
+ * a ms more each time it is read, so a wait on it ends */
+static uint32_t clock_ms;
+
+void x86_clock(uint32_t ms)
+{
+    clock_ms = ms % 86400000u;
+}
+
+/* Text files (AssignFile, Reset, Rewrite, Read, Write, CloseFile), each
+ * known by its TextRec, on the game's stack: read whole, from the save
+ * folder if a file of that name was written there, else from the game's;
+ * written to the save folder when closed */
+static struct {
+    uint32_t rec;
+    char name[260];
+    uint8_t *data;
+    size_t size, pos;
+    bool output;
+} files[8];
+
+static int file_of(uint32_t rec, bool add)
+{
+    int free = -1;
+    for (int i = 0; i < 8; i++) {
+        if (files[i].rec == rec)
+            return i;
+        if (!files[i].rec && free < 0)
+            free = i;
+    }
+    if (!add || free < 0)
+        return -1;
+    memset(&files[free], 0, sizeof files[free]);
+    files[free].rec = rec;
+    return free;
+}
+
+static void saved_path(char *path, size_t size, const char *name)
+{
+    const char *base = strrchr(name, '/');
+    snprintf(path, size, "%s/%s", gamba_save_dir() ? gamba_save_dir() : ".", base ? base + 1 : name);
+}
+
+static void text_open(uint32_t rec, bool output)
+{
+    int f = file_of(rec, false);
+    if (f < 0)
+        return;
+    free(files[f].data);
+    files[f].data = NULL;
+    files[f].size = files[f].pos = 0;
+    files[f].output = output;
+    wr16(rec + 4, output ? 0xd7b2 : 0xd7b1);
+    if (output)
+        return;
+    char path[512];
+    saved_path(path, sizeof path, files[f].name);
+    FILE *fp = fopen(path, "rb");
+    if (fp) {
+        fseek(fp, 0, SEEK_END);
+        long n = ftell(fp);
+        fseek(fp, 0, SEEK_SET);
+        files[f].data = malloc(n > 0 ? (size_t)n : 1);
+        files[f].size = fread(files[f].data, 1, n > 0 ? (size_t)n : 0, fp);
+        fclose(fp);
+    } else {
+        files[f].data = vfs_load(files[f].name, &files[f].size);
+    }
+    if (!files[f].data)
+        gamba_log("cannot read the text file %s\n", files[f].name);
+}
+
+static void text_write(uint32_t rec, const char *s, size_t n)
+{
+    int f = file_of(rec, false);
+    if (f < 0 || !files[f].output)
+        return;
+    files[f].data = realloc(files[f].data, files[f].size + n);
+    memcpy(files[f].data + files[f].size, s, n);
+    files[f].size += n;
+}
+
+static void text_close(uint32_t rec)
+{
+    int f = file_of(rec, false);
+    if (f < 0)
+        return;
+    if (files[f].output) {
+        char path[512];
+        saved_path(path, sizeof path, files[f].name);
+        FILE *fp = fopen(path, "wb");
+        if (fp) {
+            fwrite(files[f].data, 1, files[f].size, fp);
+            fclose(fp);
+        }
+    }
+    free(files[f].data);
+    memset(&files[f], 0, sizeof files[f]);
+    wr16(rec + 4, 0xd7b0);
+}
+
+/* Read's token: blanks and line ends skipped, then up to a blank */
+static void text_token(uint32_t rec, char *buf, size_t size)
+{
+    int f = file_of(rec, false);
+    size_t n = 0;
+    if (f >= 0 && files[f].data) {
+        while (files[f].pos < files[f].size && files[f].data[files[f].pos] <= ' ')
+            files[f].pos++;
+        while (files[f].pos < files[f].size && files[f].data[files[f].pos] > ' ' && n + 1 < size)
+            buf[n++] = (char)files[f].data[files[f].pos++];
+    }
+    buf[n] = 0;
+}
+
+/* the rest of the line, its end left */
+static void text_rest(uint32_t rec, char *buf, size_t size)
+{
+    int f = file_of(rec, false);
+    size_t n = 0;
+    if (f >= 0 && files[f].data)
+        while (files[f].pos < files[f].size && files[f].data[files[f].pos] != '\r'
+            && files[f].data[files[f].pos] != '\n' && n + 1 < size)
+            buf[n++] = (char)files[f].data[files[f].pos++];
+    buf[n] = 0;
+}
+
+static void text_line(uint32_t rec)
+{
+    int f = file_of(rec, false);
+    if (f < 0 || !files[f].data)
+        return;
+    while (files[f].pos < files[f].size && files[f].data[files[f].pos++] != '\n')
+        ;
+}
+
+/* Delphi's StrToFloat on a Portuguese Windows: a comma between the units
+ * and the decimals */
+static double to_float(const char *s)
+{
+    char buf[64];
+    snprintf(buf, sizeof buf, "%s", s);
+    for (char *c = buf; *c; c++)
+        if (*c == ',')
+            *c = '.';
+    return strtod(buf, NULL);
+}
+
+/* FormatFloat: as many decimals as the format has after its point, at
+ * least as many digits before it as it has zeros there */
+static void format_float(const char *format, double v, char *out, size_t size)
+{
+    const char *point = strchr(format, '.');
+    int decimals = 0, units = 0;
+    for (const char *c = point ? point + 1 : format + strlen(format); *c == '0' || *c == '#'; c++)
+        decimals++;
+    for (const char *c = format; *c && c != point; c++)
+        units += *c == '0';
+    snprintf(out, size, "%0*.*f", units + (decimals ? decimals + 1 : 0) + (v < 0), decimals, v);
+    for (char *c = out; *c; c++)
+        if (*c == '.')
+            *c = ',';
 }
 
 /* the RTL's routines the game's code calls, as Delphi 7's System and
@@ -297,6 +476,143 @@ void x86_rtl(uint32_t target)
         return;
     }
     }
-    if (!vcl_call(target))
+    switch (target) {
+    case RTL_LlMod: { /* _llmod: the remainder, with the dividend's sign */
+        int64_t a = (int64_t)((uint64_t)r[X86_EDX] << 32 | r[X86_EAX]);
+        int64_t b = (int64_t)((uint64_t)arg(1) << 32 | arg(0));
+        int64_t m = b ? a % b : 0;
+        r[X86_EAX] = (uint32_t)m;
+        r[X86_EDX] = (uint32_t)((uint64_t)m >> 32);
+        drop(8);
+        return;
+    }
+    case RTL_IOTest: /* no I/O fails here */
+    case RTL_FlushText:
+        return;
+    case RTL_AssignText: { /* AssignFile(F, Name) */
+        int f = file_of(r[X86_EAX], true);
+        if (f >= 0) {
+            get_string(r[X86_EDX], files[f].name, sizeof files[f].name);
+            for (char *c = files[f].name; *c; c++)
+                if (*c == '\\')
+                    *c = '/';
+        }
+        wr16(r[X86_EAX] + 4, 0xd7b0);
+        return;
+    }
+    case RTL_ResetText: text_open(r[X86_EAX], false); return;
+    case RTL_RewriteText: text_open(r[X86_EAX], true); return;
+    case RTL_CloseText: text_close(r[X86_EAX]); return;
+    case RTL_ReadLong: {
+        char tok[40];
+        text_token(r[X86_EAX], tok, sizeof tok);
+        r[X86_EAX] = (uint32_t)strtol(tok, NULL, 10);
+        return;
+    }
+    case RTL_ReadExt: {
+        char tok[48];
+        text_token(r[X86_EAX], tok, sizeof tok);
+        fpush(strtod(tok, NULL));
+        return;
+    }
+    case RTL_ReadLString: {
+        char line[1024];
+        text_rest(r[X86_EAX], line, sizeof line);
+        set_string(r[X86_EDX], line);
+        return;
+    }
+    case RTL_ReadLn: text_line(r[X86_EAX]); return;
+    case RTL_Write0Long: {
+        char buf[16];
+        snprintf(buf, sizeof buf, "%d", (int32_t)r[X86_EDX]);
+        text_write(r[X86_EAX], buf, strlen(buf));
+        return;
+    }
+    case RTL_Write0Char: {
+        char c = (char)(r[X86_EDX] & 0xff);
+        text_write(r[X86_EAX], &c, 1);
+        return;
+    }
+    case RTL_WriteLn: text_write(r[X86_EAX], "\r\n", 2); return;
+    case RTL_StrToFloat: {
+        char buf[64];
+        get_string(r[X86_EAX], buf, sizeof buf);
+        fpush(to_float(buf));
+        return;
+    }
+    case RTL_StrToInt: {
+        char buf[32];
+        get_string(r[X86_EAX], buf, sizeof buf);
+        r[X86_EAX] = (uint32_t)strtol(buf, NULL, 10);
+        return;
+    }
+    case RTL_FormatFloat: { /* FormatFloat(Format, Value): the value an Extended on the stack */
+        char format[64], out[64];
+        get_string(r[X86_EAX], format, sizeof format);
+        format_float(format, x86_rd80(r[X86_ESP]), out, sizeof out);
+        set_string(r[X86_EDX], out);
+        drop(12);
+        return;
+    }
+    case RTL_UpperCase: {
+        char buf[1024];
+        get_string(r[X86_EAX], buf, sizeof buf);
+        for (char *c = buf; *c; c++)
+            if (*c >= 'a' && *c <= 'z')
+                *c = (char)(*c - 32);
+        set_string(r[X86_EDX], buf);
+        return;
+    }
+    case RTL_LStrToString: { /* ShortString := AnsiString, up to its length */
+        uint32_t n;
+        const char *s = x86_string(r[X86_EDX], &n);
+        if (n > r[X86_ECX])
+            n = r[X86_ECX];
+        wr8(r[X86_EAX], n);
+        for (uint32_t i = 0; i < n; i++)
+            wr8(r[X86_EAX] + 1 + i, (uint8_t)s[i]);
+        return;
+    }
+    case RTL_PStrNCpy: { /* ShortString := ShortString, up to cl characters */
+        uint32_t n = rd8(r[X86_EDX]), max = r[X86_ECX] & 0xff;
+        if (n > max)
+            n = max;
+        for (uint32_t i = n; i > 0; i--)
+            wr8(r[X86_EAX] + i, rd8(r[X86_EDX] + i));
+        wr8(r[X86_EAX], n);
+        return;
+    }
+    case RTL_GetRValue: return;
+    case RTL_GetGValue: r[X86_EAX] >>= 8; return;
+    case RTL_GetBValue: r[X86_EAX] >>= 16; return;
+    case RTL_Time: /* the day's fraction */
+        fpush(clock_ms++ / 86400000.0);
+        return;
+    case RTL_EncodeTime:
+        fpush((((r[X86_EAX] & 0xffff) * 60.0 + (r[X86_EDX] & 0xffff)) * 60.0 + (r[X86_ECX] & 0xffff)
+            + (arg(0) & 0xffff) / 1000.0) / 86400.0);
+        drop(4);
+        return;
+    case RTL_DecodeTime: { /* DecodeTime(Time, H, M, S, MS): Time pushed after @MSec */
+        double t = f64((uint64_t)arg(2) << 32 | arg(1));
+        uint32_t ms = (uint32_t)llround((t - floor(t)) * 86400000.0) % 86400000u;
+        wr16(r[X86_EAX], ms / 3600000);
+        wr16(r[X86_EDX], ms / 60000 % 60);
+        wr16(r[X86_ECX], ms / 1000 % 60);
+        wr16(arg(0), ms % 1000);
+        drop(12);
+        return;
+    }
+    case RTL_TimeToStr: {
+        double t = f64((uint64_t)arg(1) << 32 | arg(0));
+        uint32_t s = (uint32_t)((t - floor(t)) * 86400.0);
+        char buf[16];
+        snprintf(buf, sizeof buf, "%02u:%02u:%02u", s / 3600 % 24, s / 60 % 60, s % 60);
+        set_string(r[X86_EAX], buf);
+        drop(8);
+        return;
+    }
+    }
+    if (!vcl_call(target) && !opengl_call(target) && !opengl_unit(target))
         x86_fail("a routine not done", target);
 }

@@ -4,6 +4,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* the frontend's log, and a message on its screen */
+void gamba_log(const char *fmt, ...);
+void gamba_notify(const char *text);
+/* the frontend's save folder, NULL if none; the exe loaded */
+const char *gamba_save_dir(void);
+const uint8_t *gamba_exe(size_t *size);
+
 /* the game's files: the folder of the Chaves.exe given as content, or a .zip
  * holding it; names are relative to the exe's folder, '/' separated and
  * matched without case, as Windows did */
@@ -20,6 +27,8 @@ typedef struct {
 } blob_t;
 
 bool pe_resource(const uint8_t *exe, size_t size, unsigned type, const char *name, blob_t *out);
+/* of a type known by its name ("JPEG") */
+bool pe_named_resource(const uint8_t *exe, size_t size, const char *type, const char *name, blob_t *out);
 const uint8_t *pe_va(const uint8_t *exe, size_t size, uint32_t va, size_t len);
 bool pe_code(const uint8_t *exe, size_t size, blob_t *code, uint32_t *va);
 
@@ -28,8 +37,8 @@ size_t exe_literal(uint32_t va, const char **text);
 
 /* the image and wave items of the form's TDXImageList and TDXWaveList
  * components, as the DFM stores them, and the Picture.Data of a component
- * (a TImage's, its name empty); data is empty for an item without its
- * picture or wave */
+ * (a TImage's, its name empty), and each line of a TMemo; data is empty
+ * for an item without its picture or wave */
 typedef struct {
     const char *component;
     const char *name;
@@ -37,6 +46,8 @@ typedef struct {
     bool transparent;
     uint32_t transparent_color;
     bool looped;
+    /* a line of a TMemo's Lines, name and data empty */
+    const char *line;
 } dfm_item_t;
 
 typedef void (*dfm_item_fn)(void *ctx, const dfm_item_t *item);
