@@ -125,13 +125,9 @@ void retro_get_system_av_info(struct retro_system_av_info *info)
     memset(info, 0, sizeof *info);
     info->geometry.base_width = game ? (unsigned)game->width : DX_WIDTH;
     info->geometry.base_height = game ? (unsigned)game->height : DX_HEIGHT;
-    for (const gamba_game_t *const *g = gamba_games; *g; g++) {
-        if ((unsigned)(*g)->width > info->geometry.max_width)
-            info->geometry.max_width = (unsigned)(*g)->width;
-        if ((unsigned)(*g)->height > info->geometry.max_height)
-            info->geometry.max_height = (unsigned)(*g)->height;
-    }
-    info->geometry.aspect_ratio = 4.0f / 3.0f;
+    info->geometry.max_width = info->geometry.base_width;
+    info->geometry.max_height = info->geometry.base_height;
+    info->geometry.aspect_ratio = (float)info->geometry.base_width / (float)info->geometry.base_height;
     info->timing.fps = interval > 0 ? 1000.0 / interval : 60.0;
     info->timing.sample_rate = DX_RATE;
 }

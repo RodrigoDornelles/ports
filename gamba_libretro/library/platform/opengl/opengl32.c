@@ -226,7 +226,33 @@ static void emit(const gl_vertex_t *v)
     out[out_count++] = *v;
 }
 
-/* glEnd: the vertices as triangles, or their outlines as lines */
+/* whether a polygon shows its front: counterclockwise on the screen */
+static bool front(const gl_vertex_t *v, int n, const gl_draw_t *d)
+{
+    float mvp[16], area = 0, x[64], y[64];
+    for (int col = 0; col < 4; col++)
+        for (int row = 0; row < 4; row++) {
+            float s = 0;
+            for (int k = 0; k < 4; k++)
+                s += d->projection[k * 4 + row] * d->modelview[col * 4 + k];
+            mvp[col * 4 + row] = s;
+        }
+    if (n > 64)
+        n = 64;
+    for (int i = 0; i < n; i++) {
+        float p[4] = { v[i].position[0], v[i].position[1], v[i].position[2], 1 }, c[4];
+        transform(mvp, p, c);
+        float w = c[3] != 0 ? c[3] : 1e-6f;
+        x[i] = c[0] / w;
+        y[i] = c[1] / w;
+    }
+    for (int i = 0; i < n; i++)
+        area += x[i] * y[(i + 1) % n] - x[(i + 1) % n] * y[i];
+    return area > 0;
+}
+
+/* glEnd: the vertices as triangles, or their outlines as lines, of the
+ * polygons culling leaves (OpenGL culls them before outlining) */
 static void end(void)
 {
     gl_vertex_t *v = gl.vertices;
@@ -238,11 +264,14 @@ static void end(void)
     bool fill = p >= GL_TRIANGLES;
     if (fill && gl.polygon == GL_LINE) {
         int step = p == GL_TRIANGLES ? 3 : p == GL_QUADS ? 4 : n;
-        for (int s = 0; s + step <= n && step >= 2; s += step)
+        for (int s = 0; s + step <= n && step >= 2; s += step) {
+            if (gl.cull && front(&v[s], step, &d) == (gl.cull_face != GL_BACK))
+                continue;
             for (int k = 0; k < step; k++) {
                 emit(&v[s + k]);
                 emit(&v[s + (k + 1) % step]);
             }
+        }
         gles_draw(GL_LINES, out, out_count, &d);
         return;
     }
