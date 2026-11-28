@@ -59,8 +59,9 @@ file(COPY_FILE "${CMAKE_BINARY_DIR}/gamba/font.h"
 
 # the x86 each game dumped into game/<game>/assembly/dump.tar.xz
 # (scripts/dump.nim), unpacked and turned into C the games call
-# (scripts/lift.nim): <module>*.c and their declarations for Nim, <module>.nim;
-# an archive or the lifter changing reconfigures
+# (scripts/lift.nim) with the routines' addresses its assembly/symbols names:
+# <module>*.c and their declarations for Nim, <module>.nim; an archive, the
+# symbols or the lifter changing reconfigures
 dopo_nim_tool(gamba_lift "${GAMBA_DIR}/scripts/lift.nim")
 set(GAMBA_LIFTED "${CMAKE_BINARY_DIR}/gamba/lifted")
 set(gamba_lifted "")
@@ -71,7 +72,8 @@ foreach(game streetchaves=x86sc madrugaworld=x86mw)
     list(GET game 1 module)
     set(assembly "${GAMBA_DIR}/library/game/${name}/assembly/dump.tar.xz")
     set(unpacked "${CMAKE_BINARY_DIR}/gamba/assembly/${name}")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${assembly}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        "${assembly}" "${GAMBA_DIR}/library/game/${name}/assembly/symbols")
     file(REMOVE_RECURSE "${unpacked}")
     file(MAKE_DIRECTORY "${unpacked}")
     execute_process(
@@ -83,7 +85,8 @@ foreach(game streetchaves=x86sc madrugaworld=x86mw)
     endif()
     file(GLOB dumps "${unpacked}/*.s")
     execute_process(
-        COMMAND "${gamba_lift_TOOL}" ${module} "${GAMBA_LIFTED}" ${dumps}
+        COMMAND "${gamba_lift_TOOL}" ${module} "${GAMBA_LIFTED}"
+            "${GAMBA_DIR}/library/game/${name}/assembly/symbols" ${dumps}
         RESULT_VARIABLE result
         OUTPUT_VARIABLE output
         ERROR_VARIABLE output)

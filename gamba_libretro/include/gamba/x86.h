@@ -37,8 +37,24 @@ extern x86_region_t x86_regions[X86_REGIONS];
 
 void x86_map(uint32_t base, void *mem, uint32_t size);
 
+/* the routines of Delphi's RTL, the VCL and DelphiX the lifted code calls,
+ * by name: each game's assembly/symbols gives their addresses in its exe,
+ * which scripts/lift.nim writes as these */
+enum {
+    RTL_Random = 1, RTL_Round, RTL_Trunc, RTL_Int, RTL_Cos, RTL_LlMul, RTL_RGB, RTL_Rect,
+    RTL_IntToStr, RTL_IntToStr64, RTL_FloatToStr, RTL_LStrCmp, RTL_LStrAddRef, RTL_LStrClr,
+    RTL_LStrArrayClr, RTL_LStrAsg, RTL_Length, RTL_LStrCat, RTL_LStrCat3, RTL_LStrCatN,
+    RTL_LStrFromChar, RTL_LStrFromString, VCL_PictureItems, VCL_WaveItems, VCL_CollectionCount,
+    VCL_ItemDraw, VCL_ItemStretchDraw, VCL_ItemDrawAlpha, VCL_ItemDrawRotate, VCL_ItemWidth,
+    VCL_ItemHeight, VCL_PictureBitmap, VCL_WavePlay, VCL_WaveStop, VCL_InputUpdate,
+    VCL_SurfaceCanvas, VCL_CanvasRelease, VCL_BrushColor, VCL_BrushStyle, VCL_PenColor,
+    VCL_FontSize, VCL_Ellipse, VCL_TextWidth,
+};
+
 /* a call out of the lifted code: to a hook if one was given for the
- * address, else to what x86.c and vcl.c do of Delphi's RTL, VCL and DelphiX;
+ * address (a method of the game ported), else to the routine named, as
+ * x86.c and vcl.c do Delphi's RTL, VCL and DelphiX; an address no symbols
+ * name is a routine not done;
  * the arguments past the registers are from esp up, and the callee drops
  * them as Delphi's did */
 void x86_rtl(uint32_t target);

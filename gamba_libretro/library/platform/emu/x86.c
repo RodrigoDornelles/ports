@@ -159,25 +159,25 @@ void x86_rtl(uint32_t target)
             return;
         }
     switch (target) {
-    case 0x402a1c: /* Random(Range) */
+    case RTL_Random: /* Random(Range) */
         RandSeed = (int32_t)((uint32_t)RandSeed * 0x08088405u + 1);
         r[X86_EAX] = (uint32_t)(((uint64_t)(uint32_t)RandSeed * r[X86_EAX]) >> 32);
         return;
-    case 0x402894: /* Round */
-    case 0x4028a0: { /* Trunc */
+    case RTL_Round: /* Round */
+    case RTL_Trunc: { /* Trunc */
         double v = fpop();
-        uint64_t i = (uint64_t)(target == 0x402894 ? x86_round(v) : (int64_t)v);
+        uint64_t i = (uint64_t)(target == RTL_Round ? x86_round(v) : (int64_t)v);
         r[X86_EAX] = (uint32_t)i;
         r[X86_EDX] = (uint32_t)(i >> 32);
         return;
     }
-    case 0x40287c: /* Int */
+    case RTL_Int: /* Int */
         ST(0) = trunc(ST(0));
         return;
-    case 0x40286c: /* Cos: fcos leaves an operand past 2^63 flagged, which Cos makes 0 */
+    case RTL_Cos: /* Cos: fcos leaves an operand past 2^63 flagged, which Cos makes 0 */
         ST(0) = fabs(ST(0)) >= 9223372036854775808.0 ? 0.0 : cos(ST(0));
         return;
-    case 0x405f44: { /* _llmul */
+    case RTL_LlMul: { /* _llmul */
         uint64_t a = (uint64_t)r[X86_EDX] << 32 | r[X86_EAX];
         uint64_t b = (uint64_t)arg(1) << 32 | arg(0);
         uint64_t p = a * b;
@@ -186,10 +186,10 @@ void x86_rtl(uint32_t target)
         drop(8);
         return;
     }
-    case 0x406de4: /* RGB */
+    case RTL_RGB: /* RGB */
         r[X86_EAX] = (r[X86_EAX] & 0xff) | (r[X86_EDX] & 0xff) << 8 | (r[X86_ECX] & 0xff) << 16;
         return;
-    case 0x40d760: { /* Rect(Left, Top, Right, Bottom) */
+    case RTL_Rect: { /* Rect(Left, Top, Right, Bottom) */
         uint32_t out = arg(0);
         wr32(out, r[X86_EAX]);
         wr32(out + 4, r[X86_EDX]);
@@ -198,20 +198,20 @@ void x86_rtl(uint32_t target)
         drop(8);
         return;
     }
-    case 0x408190: { /* IntToStr(Integer) */
+    case RTL_IntToStr: { /* IntToStr(Integer) */
         char buf[16];
         snprintf(buf, sizeof buf, "%d", (int32_t)r[X86_EAX]);
         set_string(r[X86_EDX], buf);
         return;
     }
-    case 0x4081c0: { /* IntToStr(Int64) */
+    case RTL_IntToStr64: { /* IntToStr(Int64) */
         char buf[24];
         snprintf(buf, sizeof buf, "%lld", (long long)((uint64_t)arg(1) << 32 | arg(0)));
         set_string(r[X86_EAX], buf);
         drop(8);
         return;
     }
-    case 0x408ddc: { /* FloatToStr: 15 digits, the separator of a Portuguese Windows */
+    case RTL_FloatToStr: { /* FloatToStr: 15 digits, the separator of a Portuguese Windows */
         char buf[40];
         snprintf(buf, sizeof buf, "%.15g", x86_rd80(r[X86_ESP]));
         for (char *c = buf; *c; c++)
@@ -221,7 +221,7 @@ void x86_rtl(uint32_t target)
         drop(12);
         return;
     }
-    case 0x403d60: { /* LStrCmp: the flags of comparing the strings */
+    case RTL_LStrCmp: { /* LStrCmp: the flags of comparing the strings */
         uint32_t na, nb;
         const char *a = x86_string(r[X86_EAX], &na), *b = x86_string(r[X86_EDX], &nb);
         int c = memcmp(a, b, na < nb ? na : nb);
@@ -229,35 +229,35 @@ void x86_rtl(uint32_t target)
         set_flags(FLAG_SUB, order > 0, order < 0, order != 0, 32);
         return;
     }
-    case 0x403e04: /* LStrAddRef: none is ever freed but by the heap's reset */
+    case RTL_LStrAddRef: /* LStrAddRef: none is ever freed but by the heap's reset */
         return;
-    case 0x4039d0: /* LStrClr */
+    case RTL_LStrClr: /* LStrClr */
         wr32(r[X86_EAX], 0);
         return;
-    case 0x4039f4: /* LStrArrayClr */
+    case RTL_LStrArrayClr: /* LStrArrayClr */
         for (uint32_t i = 0; i < r[X86_EDX]; i++)
             wr32(r[X86_EAX] + 4 * i, 0);
         return;
-    case 0x403a24: /* LStrAsg */
+    case RTL_LStrAsg: /* LStrAsg */
         wr32(r[X86_EAX], r[X86_EDX]);
         return;
-    case 0x403c50: { /* Length */
+    case RTL_Length: { /* Length */
         uint32_t n;
         x86_string(r[X86_EAX], &n);
         r[X86_EAX] = n;
         return;
     }
-    case 0x403c58: { /* LStrCat: dest := dest + s */
+    case RTL_LStrCat: { /* LStrCat: dest := dest + s */
         uint32_t parts[2] = { rd32(r[X86_EAX]), r[X86_EDX] };
         concat(r[X86_EAX], parts, 2);
         return;
     }
-    case 0x403c9c: { /* LStrCat3: dest := a + b */
+    case RTL_LStrCat3: { /* LStrCat3: dest := a + b */
         uint32_t parts[2] = { r[X86_EDX], r[X86_ECX] };
         concat(r[X86_EAX], parts, 2);
         return;
     }
-    case 0x403d10: { /* LStrCatN: dest := the n pushed, first pushed first */
+    case RTL_LStrCatN: { /* LStrCatN: dest := the n pushed, first pushed first */
         int n = (int)r[X86_EDX];
         uint32_t parts[16];
         for (int i = 0; i < n && i < 16; i++)
@@ -266,12 +266,12 @@ void x86_rtl(uint32_t target)
         drop(4u * (uint32_t)n);
         return;
     }
-    case 0x403b78: { /* LStrFromChar */
+    case RTL_LStrFromChar: { /* LStrFromChar */
         char c = (char)(r[X86_EDX] & 0xff);
         wr32(r[X86_EAX], x86_string_new(&c, 1));
         return;
     }
-    case 0x403bf4: { /* LStrFromString: a short string */
+    case RTL_LStrFromString: { /* LStrFromString: a short string */
         uint32_t n = rd8(r[X86_EDX]);
         char buf[256];
         for (uint32_t i = 0; i < n; i++)

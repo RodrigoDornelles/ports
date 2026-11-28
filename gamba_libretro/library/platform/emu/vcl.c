@@ -143,33 +143,33 @@ bool vcl_call(uint32_t target)
     uint32_t *r = x86.r;
     int list, index, L, T, R, B;
     switch (target) {
-    case 0x461dcc: /* TPictureCollection.Items[i] */
-    case 0x449f54: /* TWaveCollection.Items[i] */
+    case VCL_PictureItems: /* TPictureCollection.Items[i] */
+    case VCL_WaveItems: /* TWaveCollection.Items[i] */
         r[X86_EAX] = ITEM((uint32_t)list_of(r[X86_EAX]), r[X86_EDX] & 0xff);
         return true;
-    case 0x40efcc: { /* TCollection.Count */
+    case VCL_CollectionCount: { /* TCollection.Count */
         int l = list_of(r[X86_EAX]);
         r[X86_EAX] = (uint32_t)(l < IMAGE_LISTS ? dx_images_count(l) : dx_waves_count(l - IMAGE_LISTS));
         return true;
     }
-    case 0x46161c: /* Item.Draw(Dest, X, Y, PatternIndex) */
+    case VCL_ItemDraw: /* Item.Draw(Dest, X, Y, PatternIndex) */
         item_of(r[X86_EAX], &list, &index);
         dx_images_draw(list, index, (int32_t)r[X86_ECX], (int32_t)arg(1));
         drop(8);
         return true;
-    case 0x461670: /* Item.StretchDraw(Dest, Rect, PatternIndex) */
+    case VCL_ItemStretchDraw: /* Item.StretchDraw(Dest, Rect, PatternIndex) */
         item_of(r[X86_EAX], &list, &index);
         rect_at(r[X86_ECX], &L, &T, &R, &B);
         dx_images_stretch(list, index, L, T, R, B);
         drop(4);
         return true;
-    case 0x4616c0: /* Item.DrawAlpha(Dest, Rect, PatternIndex, Alpha) */
+    case VCL_ItemDrawAlpha: /* Item.DrawAlpha(Dest, Rect, PatternIndex, Alpha) */
         item_of(r[X86_EAX], &list, &index);
         rect_at(r[X86_ECX], &L, &T, &R, &B);
         dx_images_draw_alpha(list, index, L, T, R, B, (int32_t)arg(0));
         drop(8);
         return true;
-    case 0x461714: { /* Item.DrawRotate(Dest, X, Y, Width, Height, PatternIndex, CenterX, CenterY, Angle) */
+    case VCL_ItemDrawRotate: { /* Item.DrawRotate(Dest, X, Y, Width, Height, PatternIndex, CenterX, CenterY, Angle) */
         item_of(r[X86_EAX], &list, &index);
         double cx = f64(rd64(r[X86_ESP] + 12)), cy = f64(rd64(r[X86_ESP] + 4));
         dx_images_rotate(list, index, (int32_t)r[X86_ECX], (int32_t)arg(8), (int32_t)arg(7), (int32_t)arg(6),
@@ -177,25 +177,25 @@ bool vcl_call(uint32_t target)
         drop(0x24);
         return true;
     }
-    case 0x461608: /* Item.Width */
-    case 0x4615e0: { /* Item.Height */
+    case VCL_ItemWidth: /* Item.Width */
+    case VCL_ItemHeight: { /* Item.Height */
         item_of(r[X86_EAX], &list, &index);
         const surface_t *s = dx_images_get(list, index);
-        r[X86_EAX] = s ? (uint32_t)(target == 0x461608 ? s->w : s->h) : 0;
+        r[X86_EAX] = s ? (uint32_t)(target == VCL_ItemWidth ? s->w : s->h) : 0;
         return true;
     }
-    case 0x41a9fc: /* Picture.Bitmap: the item's picture stands for it */
+    case VCL_PictureBitmap: /* Picture.Bitmap: the item's picture stands for it */
         return true;
     case GRAPHIC_EMPTY: {
         item_of(r[X86_EAX] - 0x30, &list, &index);
         r[X86_EAX] = (r[X86_EAX] & ~0xffu) | (dx_images_get(list, index) ? 0u : 1u);
         return true;
     }
-    case 0x449cac: /* Item.Play(Wait) */
+    case VCL_WavePlay: /* Item.Play(Wait) */
         item_of(r[X86_EAX], &list, &index);
         dx_waves_play(list - IMAGE_LISTS, index);
         return true;
-    case 0x449e68: /* Item.Stop */
+    case VCL_WaveStop: /* Item.Stop */
         item_of(r[X86_EAX], &list, &index);
         dx_waves_stop(list - IMAGE_LISTS, index);
         return true;
@@ -208,33 +208,33 @@ bool vcl_call(uint32_t target)
     case STRINGS_COUNT:
         r[X86_EAX] = (uint32_t)texts_count(canvas.language, (int)((r[X86_EAX] - LINES(0)) / 0x100u));
         return true;
-    case 0x44dee8: /* DXInput1.Update */
+    case VCL_InputUpdate: /* DXInput1.Update */
         dx_input_update();
         vcl_input();
         return true;
-    case 0x45cd9c: /* Surface.Canvas */
+    case VCL_SurfaceCanvas: /* Surface.Canvas */
         r[X86_EAX] = CANVAS;
         return true;
-    case 0x45bb18: /* Canvas.Release */
+    case VCL_CanvasRelease: /* Canvas.Release */
         return true;
-    case 0x4181bc: /* Brush.Color */
+    case VCL_BrushColor: /* Brush.Color */
         canvas.brush = r[X86_EDX];
         return true;
-    case 0x4182d8: /* Brush.Style: bsClear is 1 */
+    case VCL_BrushStyle: /* Brush.Style: bsClear is 1 */
         canvas.hollow = (r[X86_EDX] & 0xff) == 1;
         return true;
-    case 0x417ed8: /* Pen.Color */
+    case VCL_PenColor: /* Pen.Color */
         canvas.pen = r[X86_EDX];
         return true;
-    case 0x417c8c: /* Font.Size */
+    case VCL_FontSize: /* Font.Size */
         canvas.font_size = (int)(r[X86_EDX] & 0xff);
         return true;
-    case 0x418560: /* Canvas.Ellipse(X1, Y1, X2, Y2) */
+    case VCL_Ellipse: /* Canvas.Ellipse(X1, Y1, X2, Y2) */
         canvas_ellipse(dx_screen(), (int32_t)r[X86_EDX], (int32_t)r[X86_ECX], (int32_t)arg(1), (int32_t)arg(0),
             canvas.pen, canvas.brush, canvas.hollow);
         drop(8);
         return true;
-    case 0x41887c: { /* Canvas.TextWidth */
+    case VCL_TextWidth: { /* Canvas.TextWidth */
         uint32_t n;
         const char *s = x86_string(r[X86_EDX], &n);
         char buf[512];

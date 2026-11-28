@@ -1,0 +1,35 @@
+# Madrugaworld.exe: the address of each routine of x86.h the lifted code calls;
+# a call to one not here stays an address, a routine not done
+402a2c RTL_Random
+4028a4 RTL_Round
+40287c RTL_Int
+40286c RTL_Cos
+406e00 RTL_RGB
+40d600 RTL_Rect
+4080d8 RTL_IntToStr
+408108 RTL_IntToStr64
+403d70 RTL_LStrCmp
+403e14 RTL_LStrAddRef
+4039e0 RTL_LStrClr
+403a04 RTL_LStrArrayClr
+403a34 RTL_LStrAsg
+403cac RTL_LStrCat3
+403d20 RTL_LStrCatN
+462b68 VCL_PictureItems
+44b1d4 VCL_WaveItems
+40ee6c VCL_CollectionCount
+46240c VCL_ItemDraw
+462460 VCL_ItemStretchDraw
+4624b0 VCL_ItemDrawRotate
+4623f8 VCL_ItemWidth
+4623d0 VCL_ItemHeight
+44af2c VCL_WavePlay
+44f168 VCL_InputUpdate
+45db8c VCL_SurfaceCanvas
+45caf8 VCL_CanvasRelease
+41805c VCL_BrushColor
+418178 VCL_BrushStyle
+417d78 VCL_PenColor
+417b2c VCL_FontSize
+4186c0 VCL_Ellipse
+4189dc VCL_TextWidth
