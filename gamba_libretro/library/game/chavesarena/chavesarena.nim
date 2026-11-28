@@ -11,6 +11,7 @@ const
   name* = "Chaves Arena"
   form = 0x50000000'u32
   form1 = 0x7a5d58'u32  ## the program's Form1
+  dificuldade = 0x4c0bfe'u32  ## its DIFICULDADE, 1 (muito facil) to 5
   top = 0x10f000'u32    ## the stack the events start on
   key = 0x10f800'u32    ## FormKeyDown's Key
 
@@ -77,3 +78,6 @@ proc chavesarena_frame(keys: ptr UncheckedArray[uint16], count: cint): cint {.ex
     evento(FormKeyDown, form, key, 0)
   evento(DXTimer1Timer, 0, 0)
   interval
+
+proc chavesarena_level(level: cint) {.exportc, cdecl.} =
+  wr8(dificuldade, uint32(clamp(level, 1, 5)))

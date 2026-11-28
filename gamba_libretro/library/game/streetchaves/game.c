@@ -29,7 +29,6 @@ static const unsigned buttons[4] = {
 };
 
 static const struct retro_variable options[] = {
-    { "streetchaves-nivel", "Difficulty (the game's Nivel); 4|5|6|7|8|1|2|3" },
     { "streetchaves-control", "Controls; modern|arcade|single" },
     { "streetchaves-viewer", "Asset viewer instead of the game; disabled|enabled" },
     { NULL, NULL },
@@ -64,13 +63,14 @@ static void describe(void)
     gamba_describe(desc);
 }
 
-/* the difficulty in place of the one the game saved, and the controls */
+/* gamba-level in place of the Nivel (1 to 8) the game saved, and the
+ * controls */
 static void configure(void)
 {
-    const char *v = gamba_option("streetchaves-nivel");
-    if (v)
-        streetchaves_v1_nivel(atoi(v));
-    v = gamba_option("streetchaves-control");
+    static const int nivel[6] = { 0, 1, 2, 4, 6, 8 };
+    if (gamba_level())
+        streetchaves_v1_nivel(nivel[gamba_level()]);
+    const char *v = gamba_option("streetchaves-control");
     control = v && !strcmp(v, "arcade") ? ARCADE : v && !strcmp(v, "single") ? SINGLE : MODERN;
     describe();
 }
@@ -157,8 +157,6 @@ static const surface_t *screen(void)
 const gamba_game_t streetchaves_game = {
     .name = "Street Chaves",
     .unit = "ChavesGolpes",
-    .width = DX_WIDTH,
-    .height = DX_HEIGHT,
     .interval = 28,
     .options = options,
     .load = load,

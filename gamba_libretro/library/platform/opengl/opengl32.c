@@ -187,10 +187,19 @@ void opengl32_reset(void)
     set4(gl.material[EMISSION], 0, 0, 0, 1);
 }
 
+static float aspect = 1;
+
+void opengl_aspect(float a)
+{
+    aspect = a > 0 ? a : 1;
+}
+
 static void state(gl_draw_t *d)
 {
     memcpy(d->modelview, gl.stack[0][gl.depth[0]], sizeof d->modelview);
     memcpy(d->projection, gl.stack[1][gl.depth[1]], sizeof d->projection);
+    for (int col = 0; col < 4; col++)
+        d->projection[col * 4] /= aspect;
     d->texture = gl.texture ? gl.bound : 0;
     d->blend = gl.blend;
     d->depth = gl.depth_test;

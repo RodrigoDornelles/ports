@@ -10,3 +10,4 @@ extern const form_layout_t chavesarena_form;
 void chavesarena_vcl(void);
 void chavesarena_create(void);
 int chavesarena_frame(const uint16_t *keys, int count);
+void chavesarena_level(int level);

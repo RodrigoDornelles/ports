@@ -1,6 +1,9 @@
+#include <stdio.h>
+
 #include "gamba/chavesarena.h"
 #include "gamba/chavesarena_shaders.h"
 #include "gamba/game.h"
+#include "gamba/opengl.h"
 
 /* Chaves Arena (2006), known by ChavesArena, its program's unit: drawn
  * with OpenGL 1.1, through the frontend's OpenGL ES 2.
@@ -17,8 +20,13 @@ static const unsigned keyboard[12] = {
     RETRO_DEVICE_ID_JOYPAD_START,
 };
 
+/* gamba-level in place of its DIFICULDADE (1 to 5), every frame, as its
+ * DEBUG-DIFICULDADE screen asks before each fight; the pads */
+static int level;
+
 static void configure(void)
 {
+    level = gamba_level();
     static const struct retro_input_descriptor desc[] = {
 #define DESC(p, id, text) { p, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_##id, text }
         DESC(0, UP, "Cima"), DESC(0, DOWN, "Baixo"), DESC(0, LEFT, "Esquerda"), DESC(0, RIGHT, "Direita"),
@@ -32,9 +40,17 @@ static void configure(void)
     gamba_describe(desc);
 }
 
+/* the window's size: the game's square ones (the 640, 800, 1024 or 1280
+ * of its DEBUG-RESOLUCAO screen), or wider, the projection opened sideways
+ * (opengl_aspect); the game's own choice moves no window here */
 static bool load(const uint8_t *exe, size_t size)
 {
-    if (!form_create(exe, size, &chavesarena_form))
+    form_layout_t layout = chavesarena_form;
+    const char *v = gamba_option("gamba-resolution");
+    if (!v || sscanf(v, "%dx%d", &layout.width, &layout.height) != 2 || layout.width <= 0 || layout.height <= 0)
+        layout.width = layout.height = 640; /* original: the first of its squares */
+    opengl_aspect((float)layout.width / (float)layout.height);
+    if (!form_create(exe, size, &layout))
         gamba_log("no form in the exe\n");
     chavesarena_create();
     return true;
@@ -64,6 +80,8 @@ static int frame(const uint16_t held[2], const uint16_t pressed[2])
         keys[count++] = '1';
     if (GAMBA_PRESSED(pressed[0], SELECT))
         keys[count++] = 0x1b;
+    if (level)
+        chavesarena_level(level);
     return chavesarena_frame(keys, count);
 }
 
@@ -72,8 +90,6 @@ static const struct retro_variable options[] = { { NULL, NULL } };
 const gamba_game_t chavesarena_game = {
     .name = "Chaves Arena",
     .unit = "ChavesArena",
-    .width = 640,
-    .height = 640,
     .interval = 25,
     .vertex = (const char *)vertex,
     .fragment = (const char *)fragment,

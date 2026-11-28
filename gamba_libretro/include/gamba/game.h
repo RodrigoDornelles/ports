@@ -14,7 +14,6 @@
 typedef struct {
     const char *name;
     const char *unit;
-    int width, height;
     /* DXTimer1.Interval in its DFM, the ms of a frame until one says */
     int interval;
     /* drawn with OpenGL: its fixed pipeline's shaders (gamba/opengl.h),
@@ -32,7 +31,8 @@ typedef struct {
     /* a frame: each pad's buttons held, and those pressed since the last
      * (RETRO_DEVICE_ID_JOYPAD_* bits); the ms it lasts */
     int (*frame)(const uint16_t held[2], const uint16_t pressed[2]);
-    /* what it shows, without OpenGL */
+    /* what it shows, without OpenGL; its size is the screen its form
+     * made (dx_screen), the frontend's frame */
     const surface_t *(*screen)(void);
 } gamba_game_t;
 
@@ -44,6 +44,13 @@ void gamba_NimMain(void);
 /* the game whose unit the exe has, NULL if none (platform/core/games.c) */
 const gamba_game_t *gamba_detect(const uint8_t *exe, size_t size);
 extern const gamba_game_t *const gamba_games[];
+
+/* the options every game reads its way: gamba-resolution, the original's
+ * or a 16:9 one (a game drawn at its own size reads none), and gamba-level,
+ * the difficulty: 0 for the one the game keeps, else 1 (very easy) to 5
+ * (very hard), each game putting it on its own scale */
+extern const struct retro_variable gamba_options[];
+int gamba_level(void);
 
 /* the frontend's, for the games: an option's value (NULL if unset), the
  * descriptors of the pads (ending at a 0 description) */

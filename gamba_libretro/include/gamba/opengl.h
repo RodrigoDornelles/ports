@@ -41,6 +41,10 @@ void opengl_close(void);
  * SwapBuffers (x86_rtl): false if not one of them */
 bool opengl_call(uint32_t target);
 
+/* a frame wider (or taller) than the game drew for: its projection seeing
+ * as much more around as the frame has more, the height kept (hor+) */
+void opengl_aspect(float width_over_height);
+
 /* a call to the Delphi units around OpenGL the games used (texture.c:
  * GLTexture's LoadTexture) */
 bool opengl_unit(uint32_t target);

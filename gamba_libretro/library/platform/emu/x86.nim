@@ -21,6 +21,7 @@ proc map*(base: uint32, mem: pointer, size: int) = x86_map(base, mem, uint32(siz
 
 proc rd32*(a: uint32): uint32 {.importc, header: "gamba/x86.h".}
 proc wr32*(a, v: uint32) {.importc, header: "gamba/x86.h".}
+proc wr8*(a, v: uint32) {.importc, header: "gamba/x86.h".}
 proc x86_heap_reset*() {.importc, header: "gamba/x86.h".}
 proc x86_string(at: uint32, len: var uint32): cstring {.importc, header: "gamba/x86.h".}
 proc x86_call(fn: proc () {.cdecl.}): bool {.importc, header: "gamba/x86.h".}

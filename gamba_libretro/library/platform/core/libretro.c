@@ -88,6 +88,8 @@ void retro_set_environment(retro_environment_t cb)
         log_cb = log.log;
     static struct retro_variable vars[32];
     size_t n = 0;
+    for (const struct retro_variable *v = gamba_options; v->key; v++)
+        vars[n++] = *v;
     for (const gamba_game_t *const *g = gamba_games; *g; g++)
         for (const struct retro_variable *v = (*g)->options; v->key && n + 1 < sizeof vars / sizeof *vars; v++)
             vars[n++] = *v;
@@ -123,8 +125,8 @@ void retro_get_system_info(struct retro_system_info *info)
 void retro_get_system_av_info(struct retro_system_av_info *info)
 {
     memset(info, 0, sizeof *info);
-    info->geometry.base_width = game ? (unsigned)game->width : DX_WIDTH;
-    info->geometry.base_height = game ? (unsigned)game->height : DX_HEIGHT;
+    info->geometry.base_width = game ? (unsigned)dx_screen()->w : DX_WIDTH;
+    info->geometry.base_height = game ? (unsigned)dx_screen()->h : DX_HEIGHT;
     info->geometry.max_width = info->geometry.base_width;
     info->geometry.max_height = info->geometry.base_height;
     info->geometry.aspect_ratio = (float)info->geometry.base_width / (float)info->geometry.base_height;
@@ -213,8 +215,8 @@ void retro_run(void)
         environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &av);
     }
     if (game->vertex) {
-        video_cb(opengl_frame_end(dx_screen()) ? RETRO_HW_FRAME_BUFFER_VALID : NULL, (unsigned)game->width,
-            (unsigned)game->height, 0);
+        video_cb(opengl_frame_end(dx_screen()) ? RETRO_HW_FRAME_BUFFER_VALID : NULL, (unsigned)dx_screen()->w,
+            (unsigned)dx_screen()->h, 0);
     } else {
         const surface_t *out = game->screen();
         video_cb(out->px, (unsigned)out->w, (unsigned)out->h, (size_t)out->w * sizeof *out->px);

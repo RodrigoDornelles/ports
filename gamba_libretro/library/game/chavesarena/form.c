@@ -3,7 +3,8 @@
 
 /* Chaves Arena's form: square, 640x640 as its first resolution made it
  * (FormKeyDown gives Width and Height the same 640, 800, 1024 or 1280),
- * GDI drawing over what OpenGL drew; its "processing" picture and its two wave lists by
+ * or the size gamba-resolution says (game.c); GDI drawing over what
+ * OpenGL drew; its "processing" picture and its two wave lists by
  * name, as its published fields from 2D0h hold them */
 enum { WAVES_SONS, WAVES_MUSICAS };
 enum { MEMO_TEXTO, MEMO_NOMES, MEMO_CONFIGURACOES, MEMO_CENARIOS };
