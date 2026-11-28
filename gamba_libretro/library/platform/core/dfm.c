@@ -162,6 +162,10 @@ static void component(reader_t *r)
         str(r, prop, sizeof prop);
         snprintf(r->component, sizeof r->component, "%s", name);
         value(r, &v);
+        if (!strcmp(prop, "Picture.Data") && v.type == VA_BINARY) {
+            dfm_item_t item = { .component = name, .name = "", .data = v.blob };
+            r->fn(r->ctx, &item);
+        }
     }
     byte(r);
     while (!r->bad && peek(r) != VA_NULL)

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "gamba/platform.h"
 #include "gamba/viewer.h"
 #include "gamba/x86.h"
 
@@ -177,6 +178,22 @@ void x86_rtl(uint32_t target)
     case RTL_Cos: /* Cos: fcos leaves an operand past 2^63 flagged, which Cos makes 0 */
         ST(0) = fabs(ST(0)) >= 9223372036854775808.0 ? 0.0 : cos(ST(0));
         return;
+    case RTL_Sin:
+        ST(0) = fabs(ST(0)) >= 9223372036854775808.0 ? 0.0 : sin(ST(0));
+        return;
+    case RTL_Randomize: /* the ms of the day */
+        RandSeed = (int32_t)clock_day_ms();
+        return;
+    case RTL_Free: /* none is: the objects live as long as the game */
+        return;
+    case RTL_FileSearch: { /* FileSearch(Name, DirList): the name if the game's folder has it */
+        uint32_t n;
+        const char *s = x86_string(r[X86_EAX], &n);
+        char name[260];
+        snprintf(name, sizeof name, "%.*s", (int)n, s);
+        wr32(r[X86_ECX], vfs_exists(name) ? x86_string_new(name, n) : 0);
+        return;
+    }
     case RTL_LlMul: { /* _llmul */
         uint64_t a = (uint64_t)r[X86_EDX] << 32 | r[X86_EAX];
         uint64_t b = (uint64_t)arg(1) << 32 | arg(0);

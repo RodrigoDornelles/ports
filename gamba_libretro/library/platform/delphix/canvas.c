@@ -46,6 +46,36 @@ void canvas_copy_rect(image_t *dst, int dl, int dt, int dr, int db,
     }
 }
 
+void canvas_draw(surface_t *dst, int x, int y, const image_t *src, bool transparent, uint32_t color)
+{
+    for (int j = 0; j < src->h; j++) {
+        if (y + j < 0 || y + j >= dst->h)
+            continue;
+        for (int i = 0; i < src->w; i++) {
+            uint32_t c = canvas_pixel(src, i, j);
+            if (x + i >= 0 && x + i < dst->w && !(transparent && c == color))
+                dst->px[(size_t)(y + j) * dst->w + x + i] = dx_565(c);
+        }
+    }
+}
+
+void image_set_pixel(image_t *dst, int x, int y, uint32_t color)
+{
+    if (x < 0 || y < 0 || x >= dst->w || y >= dst->h)
+        return;
+    uint8_t *p = dst->rgb + 3 * ((size_t)y * dst->w + x);
+    p[0] = (uint8_t)color;
+    p[1] = (uint8_t)(color >> 8);
+    p[2] = (uint8_t)(color >> 16);
+}
+
+void image_fill_rect(image_t *dst, int l, int t, int r, int b, uint32_t color)
+{
+    for (int y = t < b ? t : b; y < (t < b ? b : t); y++)
+        for (int x = l < r ? l : r; x < (l < r ? r : l); x++)
+            image_set_pixel(dst, x, y, color);
+}
+
 /* GDI asks for -MulDiv(Size, 96, 72) pixels of em; glyphs are kept by
  * size and drawn without smoothing, as on the 16-bit display. A pixel is
  * set from 96/255 of coverage: half would lose the thin strokes (a hyphen at

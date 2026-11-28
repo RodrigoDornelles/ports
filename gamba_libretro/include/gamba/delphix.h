@@ -2,6 +2,7 @@
 
 #include "gamba/platform.h"
 
+/* Street Chaves' display mode, and the viewer's */
 #define DX_WIDTH 400
 #define DX_HEIGHT 300
 
@@ -36,6 +37,13 @@ void dx_draw_rotate(surface_t *dst, int x, int y, int w, int h, const surface_t 
 /* TCanvas.Pixels: CLR_INVALID out of the bitmap, which splits into white */
 uint32_t canvas_pixel(const image_t *img, int x, int y);
 
+/* TCanvas.Draw of a bitmap: its TransparentColor left out if Transparent */
+void canvas_draw(surface_t *dst, int x, int y, const image_t *src, bool transparent, uint32_t color);
+
+/* on a bitmap: FillRect, and Pixels[x, y] := color */
+void image_fill_rect(image_t *dst, int l, int t, int r, int b, uint32_t color);
+void image_set_pixel(image_t *dst, int x, int y, uint32_t color);
+
 /* TCanvas.CopyRect, that is StretchBlt: mirrored when the widths' signs differ */
 void canvas_copy_rect(image_t *dst, int dl, int dt, int dr, int db,
     const image_t *src, int sl, int st, int sr, int sb);
@@ -46,14 +54,23 @@ int canvas_text_width(int size, const char *text);
 void canvas_text_out(surface_t *dst, int x, int y, uint32_t color, int size, const char *text);
 
 /* the form's components: its TImages (24-bit bitmaps), TDXImageLists
- * (16-bit surfaces) and TDXWaveLists, with the items its DFM gives them
- * before FormCreate runs; which they are is the game's (gamba/streetchaves.h) */
+ * (16-bit surfaces) and TDXWaveLists, with the pictures and items its DFM
+ * gives them before FormCreate runs; which they are is the game's, by
+ * their names, its indexes being theirs; the screen, DXDraw1's surface */
+#define DX_FORM_IMAGES 24
+#define DX_IMAGE_LISTS 16
+#define DX_WAVE_LISTS 4
+
+typedef struct {
+    int width, height;
+    const char *images[DX_FORM_IMAGES], *lists[DX_IMAGE_LISTS], *waves[DX_WAVE_LISTS];
+} form_layout_t;
 
 /* TDXInput: the keyboard (player 1) and the joystick (player 2), each a set
  * of states as bits: isUp, isDown, isLeft, isRight, isButton1.. from 0 */
 enum { DX_KEYBOARD, DX_JOYSTICK, DX_DEVICES };
 
-bool form_create(const uint8_t *exe, size_t size);
+bool form_create(const uint8_t *exe, size_t size, const form_layout_t *layout);
 surface_t *dx_screen(void);
 uint32_t form_image_pixel(int image, int x, int y);
 void dx_images_draw(int list, int index, int x, int y);
@@ -80,6 +97,18 @@ int dx_waves_add(int list);
 int dx_waves_count(int list);
 bool dx_waves_load(int list, int index, const char *name);
 const wave_t *dx_waves_get(int list, int index);
+
+/* TMediaPlayer, a player each, on MIDI files: their length and where they
+ * are, in ms of the game's frames */
+#define DX_PLAYERS 4
+bool media_open(int player, const char *name);
+void media_play(int player);
+void media_stop(int player);
+void media_rewind(int player);
+uint32_t media_length(int player);
+uint32_t media_position(int player);
+void media_advance(uint32_t ms);
+void media_close(void);
 
 /* TDXSound: the waves mixed into 44100 Hz stereo */
 #define DX_RATE 44100

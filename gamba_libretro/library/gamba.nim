@@ -3,7 +3,7 @@
 ## through include/gamba/streetchaves.h.
 
 import std/strutils
-import game/streetchaves/v1
+import game/streetchaves/v1, game/madrugaworld/madrugaworld
 
 proc gamba_game_name(version: cint): cstring {.exportc, cdecl.} =
   case version

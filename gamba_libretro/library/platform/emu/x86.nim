@@ -25,7 +25,6 @@ proc x86_heap_reset*() {.importc, header: "gamba/x86.h".}
 proc x86_string(at: uint32, len: var uint32): cstring {.importc, header: "gamba/x86.h".}
 proc x86_call(fn: proc () {.cdecl.}): bool {.importc, header: "gamba/x86.h".}
 proc x86_hook(target: uint32, fn: proc () {.cdecl.}) {.importc, header: "gamba/x86.h".}
-proc vcl_create*() {.importc, header: "gamba/x86.h".}
 proc vcl_input*() {.importc, header: "gamba/x86.h".}
 proc vcl_language*(language: cint) {.importc, header: "gamba/x86.h".}
 

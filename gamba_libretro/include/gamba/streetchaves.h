@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "gamba/delphix.h"
+
 /* Street Chaves' own: its form's components, and the lines ChavesTexto puts
  * in its memos, read from its code (texts.c): Portuguese is language 1,
  * anything else Spanish, as the game decides */
@@ -14,6 +16,8 @@ enum {
 };
 enum { WAVES_SND, WAVES_MUSICA, WAVES_VITORIA, WAVE_LISTS };
 enum { MEMO_NOMES, MEMO_TEXTO, MEMO_CONFIG, MEMO_FRASES, MEMO_DIALOGO, MEMO_FINAIS, MEMO_CENARIOS, MEMOS };
+extern const form_layout_t streetchaves_form;
+void streetchaves_vcl(void);
 bool texts_load(const uint8_t *exe, size_t size);
 void texts_free(void);
 size_t texts_count(int language, int memo);

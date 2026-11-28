@@ -32,7 +32,7 @@ typedef struct {
     uint8_t *mem;
 } x86_region_t;
 
-#define X86_REGIONS 8
+#define X86_REGIONS 16
 extern x86_region_t x86_regions[X86_REGIONS];
 
 void x86_map(uint32_t base, void *mem, uint32_t size);
@@ -49,6 +49,12 @@ enum {
     VCL_ItemHeight, VCL_PictureBitmap, VCL_WavePlay, VCL_WaveStop, VCL_InputUpdate,
     VCL_SurfaceCanvas, VCL_CanvasRelease, VCL_BrushColor, VCL_BrushStyle, VCL_PenColor,
     VCL_FontSize, VCL_Ellipse, VCL_TextWidth,
+    RTL_Sin, RTL_Randomize, RTL_Free, RTL_FileSearch,
+    VCL_ImageCanvas, VCL_BitmapCanvas, VCL_BitmapCreate, VCL_TransparentColor, VCL_LoadFromFile,
+    VCL_GetPixel, VCL_SetPixel, VCL_Draw, VCL_CopyRect, VCL_FillRect, VCL_FrameRect, VCL_RoundRect,
+    VCL_TextOut, VCL_FontColor, VCL_FontName, VCL_SetLeft, VCL_SetTop, VCL_SetWidth, VCL_SetHeight,
+    VCL_Terminate, VCL_TimerEnabled, VCL_TimerInterval, VCL_SoundInitialize, VCL_Flip,
+    VCL_MediaOpen, VCL_MediaPlay, VCL_MediaStop, VCL_MediaRewind, VCL_MediaLength, VCL_MediaPosition,
 };
 
 /* a call out of the lifted code: to a hook if one was given for the
@@ -62,11 +68,19 @@ typedef void (*x86_hook_fn)(void);
 void x86_hook(uint32_t target, x86_hook_fn fn);
 bool vcl_call(uint32_t target);
 
-/* the form as objects in that memory (platform/emu/vcl.c), the input DXInput1.Update
- * reads into them and the language of the memos' Lines */
-void vcl_create(void);
+/* the form as objects in that memory (platform/emu/vcl.c): what each of
+ * its published fields is, the game's, a table ending at a field 0; the
+ * input DXInput1.Update reads into them, the language of the memos' Lines,
+ * and DXTimer1: whether it runs, its Interval if the code set one */
+enum { FIELD_OTHER, FIELD_DXDRAW, FIELD_DXINPUT, FIELD_IMAGES, FIELD_WAVES, FIELD_MEMO, FIELD_IMAGE, FIELD_PLAYER };
+typedef struct {
+    uint32_t field;
+    int kind, index;
+} vcl_component_t;
+void vcl_create(const vcl_component_t *components);
 void vcl_input(void);
 void vcl_language(int language);
+bool vcl_timer(int *interval);
 
 /* runs fn, false if the lifted code failed in it (x86_fail) */
 bool x86_call(void (*fn)(void));

@@ -31,8 +31,10 @@ const
   form = 0x50000000'u32
   frame = 0x10f000'u32  ## DXTimer1Timer's ebp; its locals down to ebp-520h
 
+proc streetchaves_vcl() {.importc, cdecl.}
+
 proc criar*() =
-  vcl_create()
+  streetchaves_vcl()
   hook(0x48e444, hookBarra)
   hook(0x48e4c0, hookRetangulo)
   hook(0x48e570, hookBarraredonda)

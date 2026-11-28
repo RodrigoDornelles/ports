@@ -27,8 +27,9 @@ bool pe_code(const uint8_t *exe, size_t size, blob_t *code, uint32_t *va);
 size_t exe_literal(uint32_t va, const char **text);
 
 /* the image and wave items of the form's TDXImageList and TDXWaveList
- * components, as the DFM stores them; data is empty for an item without
- * its picture or wave */
+ * components, as the DFM stores them, and the Picture.Data of a component
+ * (a TImage's, its name empty); data is empty for an item without its
+ * picture or wave */
 typedef struct {
     const char *component;
     const char *name;
@@ -50,6 +51,8 @@ typedef struct {
 bool image_bmp(const uint8_t *data, size_t size, image_t *out);
 bool image_picture(const uint8_t *data, size_t size, image_t *out);
 bool image_new(image_t *img, int w, int h);
+/* a new size, what was there staying at the top left */
+void image_resize(image_t *img, int w, int h);
 void image_free(image_t *img);
 
 typedef struct {

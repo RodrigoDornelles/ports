@@ -6,6 +6,7 @@
 
 #include "libretro.h"
 
+#include "gamba/madrugaworld.h"
 #include "gamba/streetchaves.h"
 #include "gamba/viewer.h"
 
@@ -26,6 +27,9 @@ static unsigned audio_rest;
 static bool viewer;
 static int interval = INTERVAL_MS;
 static uint16_t held[2];
+
+/* the game, known by a unit of its own */
+static enum { STREETCHAVES, MADRUGAWORLD } which;
 
 /* streetchaves-control, both players' */
 enum control { MODERN, ARCADE, SINGLE };
@@ -116,8 +120,11 @@ void retro_get_system_info(struct retro_system_info *info)
 void retro_get_system_av_info(struct retro_system_av_info *info)
 {
     memset(info, 0, sizeof *info);
-    info->geometry.base_width = info->geometry.max_width = DX_WIDTH;
-    info->geometry.base_height = info->geometry.max_height = DX_HEIGHT;
+    bool big = which == MADRUGAWORLD && !viewer;
+    info->geometry.base_width = big ? 800 : DX_WIDTH;
+    info->geometry.base_height = big ? 600 : DX_HEIGHT;
+    info->geometry.max_width = 800;
+    info->geometry.max_height = 600;
     info->geometry.aspect_ratio = 4.0f / 3.0f;
     info->timing.fps = fps();
     info->timing.sample_rate = DX_RATE;
@@ -150,6 +157,13 @@ static void describe(void)
         DESC(DOWN, "Baixo");
         DESC(LEFT, "Esquerda");
         DESC(RIGHT, "Direita");
+        if (which == MADRUGAWORLD) {
+            DESC(B, "Correr (Z)");
+            DESC(A, "Pular (X)");
+            DESC(X, "C");
+            DESC(START, "Pausa");
+            continue;
+        }
         if (control == SINGLE) {
             DESC(A, "Golpe / Confirma");
         } else if (control == ARCADE) {
@@ -204,22 +218,23 @@ bool retro_load_game(const struct retro_game_info *game)
         vfs_close();
         return false;
     }
-    /* the game, known by a unit of its own */
     blob_t units;
     bool known = pe_resource(exe, size, 10, "PACKAGEINFO", &units);
-    if (known && contains(&units, "Madrugaworld")) {
-        gamba_log("%s: Madruga World, not playable yet\n", vfs_exe());
-        gamba_notify("Madruga World is not playable yet");
-        free(exe);
-        exe = NULL;
-        vfs_close();
-        return false;
+    which = known && contains(&units, "Madrugaworld") ? MADRUGAWORLD : STREETCHAVES;
+    if (which == MADRUGAWORLD) {
+        if (!form_create(exe, size, &madrugaworld_form))
+            gamba_log("%s: no form in it\n", vfs_exe());
+        madrugaworld_create();
+        viewer = false;
+        interval = 80;
+        describe();
+        return true;
     }
     if (!known || !contains(&units, "ChavesGolpes"))
         gamba_log("%s does not look like Street Chaves (no ChavesGolpes unit)\n", vfs_exe());
     if (!texts_load(exe, size))
         gamba_log("%s: the texts were not found in its code\n", vfs_exe());
-    if (!form_create(exe, size))
+    if (!form_create(exe, size, &streetchaves_form))
         gamba_log("%s: no form in it\n", vfs_exe());
     const char *save_dir = NULL;
     environ_cb(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &save_dir);
@@ -240,6 +255,7 @@ void retro_unload_game(void)
     if (viewer)
         viewer_deinit();
     dx_stop_all();
+    media_close();
     form_destroy();
     config_close();
     texts_free();
@@ -280,6 +296,8 @@ static uint32_t states(uint16_t b, uint16_t press, unsigned port, int tela)
     return s;
 }
 
+static void frame_done(int next);
+
 static void run_game(void)
 {
     uint16_t keys[8];
@@ -304,7 +322,36 @@ static void run_game(void)
         if (PRESSED(press, SELECT))
             keys[count++] = 0x70;
     }
-    int next = streetchaves_v1_frame(keys, count);
+    frame_done(streetchaves_v1_frame(keys, count));
+}
+
+/* Madruga World: the pad as DXInput's keyboard read it, the arrows and
+ * Z X C V its buttons: B on Z runs, A on X jumps; START the P that pauses */
+static void run_madruga(void)
+{
+    uint16_t keys[2];
+    int count = 0;
+    for (unsigned p = 0; p < 2; p++) {
+        uint16_t b = pad(p), press = b & ~held[p];
+        held[p] = b;
+        uint32_t s = 0;
+        static const unsigned ids[8] = {
+            RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_DOWN, RETRO_DEVICE_ID_JOYPAD_LEFT,
+            RETRO_DEVICE_ID_JOYPAD_RIGHT, RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_A,
+            RETRO_DEVICE_ID_JOYPAD_X, RETRO_DEVICE_ID_JOYPAD_Y,
+        };
+        for (unsigned i = 0; i < 8; i++)
+            s |= (uint32_t)(b >> ids[i] & 1) << i;
+        dx_input_set(p == 0 ? DX_KEYBOARD : DX_JOYSTICK, s);
+        if (PRESSED(press, START))
+            keys[count++] = 'P';
+    }
+    frame_done(madrugaworld_frame(keys, count));
+}
+
+/* the interval the frame gave, the frontend's fps when it changes */
+static void frame_done(int next)
+{
     if (dx_terminated())
         environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
     if (next != interval) {
@@ -323,12 +370,15 @@ void retro_run(void)
         viewer_run(pad(0), &screen);
     } else {
         bool changed = false;
-        if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &changed) && changed)
+        if (which == STREETCHAVES && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &changed) && changed)
             options();
-        run_game();
+        if (which == MADRUGAWORLD)
+            run_madruga();
+        else
+            run_game();
         out = dx_screen();
     }
-    video_cb(out->px, DX_WIDTH, DX_HEIGHT, DX_WIDTH * sizeof *out->px);
+    video_cb(out->px, (unsigned)out->w, (unsigned)out->h, (size_t)out->w * sizeof *out->px);
 
     static int16_t audio[2 * (DX_RATE / 10)];
     audio_rest += DX_RATE * (unsigned)(interval > 0 ? interval : 17);

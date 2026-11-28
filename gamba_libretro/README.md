@@ -1,6 +1,6 @@
 # CyberGamba core for Libretro
 
-> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004) plays; Madruga World (2003) is known by its exe but not playable yet.
+> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004) and Madruga World (2003) play, Madruga World without its MIDI music yet.
 
 Load the game's exe (`Chaves.exe`, `Madrugaworld.exe`) from its folder, or a `.zip` or `.rar` (RAR 1.5 to 5, through [dmc_unrar](https://github.com/DrMcCoy/dmc_unrar), GPL-2.0-or-later) holding that folder. The core reads the pictures and waves of the folders and of the exe itself; nothing of the game is in this repository.
 
@@ -21,7 +21,7 @@ dump Chaves.exe library/game/streetchaves/assembly/dump.tar.xz 473728-48dd98 48e
   49a3f4-49cd34=desenhaanimacoes 48e5fc-48e69c=circulo 48e69c-48e720=circulopintado 4a44b3-4ab259=tela7
 ```
 
-Madruga World (`library/game/madrugaworld/`, lifted as `x86mw_<function>.c`) is small enough to be dumped whole, every method of its TForm1:
+Madruga World (`library/game/madrugaworld/`, lifted as `x86mw_<function>.c`) is small enough to be dumped whole, every method of its TForm1, and runs lifted from FormCreate on: `madrugaworld.nim` maps its unit's BSS and calls FormCreate, FormKeyDown and DXTimer1Timer, `form.c` says what its form's fields are (the 18 TImages whose pixels are the stages' maps, the lists, the four TMediaPlayers). B on Z runs, A on X jumps, START pauses:
 
 ```
 dump Madrugaworld.exe library/game/madrugaworld/assembly/dump.tar.xz \

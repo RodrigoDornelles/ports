@@ -55,3 +55,17 @@ bool image_picture(const uint8_t *data, size_t size, image_t *out)
     free(bmp);
     return ok;
 }
+
+void image_resize(image_t *img, int w, int h)
+{
+    image_t out;
+    if (w < 0)
+        w = 0;
+    if (h < 0)
+        h = 0;
+    image_new(&out, w, h);
+    for (int y = 0; y < h && y < img->h; y++)
+        memcpy(out.rgb + 3 * (size_t)y * w, img->rgb + 3 * (size_t)y * img->w, 3 * (size_t)(w < img->w ? w : img->w));
+    image_free(img);
+    *img = out;
+}
