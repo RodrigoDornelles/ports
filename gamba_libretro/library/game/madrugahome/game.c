@@ -1,21 +1,8 @@
 #include "gamba/game.h"
 #include "gamba/madrugahome.h"
 
-/* Madruga Goes Home (2004), known by MadrugaHome, its only unit. The pad as
- * DXInput's keyboard read it, the arrows and Z X C V its buttons; START the
- * P that pauses */
-
-static void configure(void)
-{
-    static const struct retro_input_descriptor desc[] = {
-#define DESC(p, id, text) { p, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_##id, text }
-        DESC(0, UP, "Cima"), DESC(0, DOWN, "Baixo"), DESC(0, LEFT, "Esquerda"), DESC(0, RIGHT, "Direita"),
-        DESC(0, B, "Z"), DESC(0, A, "X"), DESC(0, X, "C"), DESC(0, START, "Pausa"),
-#undef DESC
-        { 0 },
-    };
-    gamba_describe(desc);
-}
+/* Madruga Goes Home (2004), known by MadrugaHome, its only unit. Each pad is
+ * a player (form.c says where in DXInput); START pauses */
 
 static bool load(const uint8_t *exe, size_t size)
 {
@@ -27,24 +14,14 @@ static bool load(const uint8_t *exe, size_t size)
 
 static void unload(void) { }
 
+static const gamba_key_t keys[] = { { GAMBA_ANY, RETRO_DEVICE_ID_JOYPAD_START, 'P' }, { 0 } };
+
 static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_PADS])
 {
-    static const unsigned ids[8] = {
-        RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_DOWN, RETRO_DEVICE_ID_JOYPAD_LEFT,
-        RETRO_DEVICE_ID_JOYPAD_RIGHT, RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_A,
-        RETRO_DEVICE_ID_JOYPAD_X, RETRO_DEVICE_ID_JOYPAD_Y,
-    };
-    uint16_t keys[2];
-    int count = 0;
-    for (unsigned p = 0; p < 2; p++) {
-        uint32_t s = 0;
-        for (unsigned i = 0; i < 8; i++)
-            s |= (uint32_t)(held[p] >> ids[i] & 1) << i;
-        dx_input_set(p == 0 ? DX_KEYBOARD : DX_JOYSTICK, s);
-        if (GAMBA_PRESSED(pressed[p], START))
-            keys[count++] = 'P';
-    }
-    return madrugahome_frame(keys, count);
+    uint16_t pressed_keys[GAMBA_KEYS];
+    for (unsigned p = 0; p < 2; p++)
+        dx_input_player(p, gamba_states(held[p]));
+    return madrugahome_frame(pressed_keys, gamba_keys(keys, pressed, pressed_keys));
 }
 
 static const struct retro_variable options[] = { { NULL, NULL } };
@@ -56,6 +33,5 @@ const gamba_game_t madrugahome_game = {
     .options = options,
     .load = load,
     .unload = unload,
-    .configure = configure,
     .frame = frame,
 };

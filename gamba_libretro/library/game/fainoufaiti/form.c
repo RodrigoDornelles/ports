@@ -4,13 +4,15 @@
 /* Fainou Faiti's form: the 400x300 its FormCreate gives the form and
  * DXDraw1, its TImages (the sprite sheets cut into bitmaps, the stage's
  * colours), lists, waves and memo by name, as its published fields from
- * 2D0h hold them */
+ * 2D0h hold them. Its players: 1 the keyboard's arrows and Z X C, 2 the
+ * joystick's, 3 the keyboard's buttons 4 to 10 (the numpad), 7 states each */
 enum { IMAGE_ESTAGIO = 18 };
 enum { LIST_PISO, LIST_ICONES, LIST_CENARIO, LIST_ROSTOS, LIST_PAREDE, LIST_EFEITOS };
 
 const form_layout_t fainoufaiti_form = {
     .width = 400,
     .height = 300,
+    .players = { { DX_KEYBOARD, 7 }, { DX_JOYSTICK, 7 }, { DX_KEYBOARD, 7 } },
     .images = {
         "Image1", "Image2", "Image3", "Image4", "Image5", "Image6", "Image7", "Image8", "Image9", "Image10",
         "Image11", "Image12", "Image13", "Image14", "Image15", "Image16", "Image17", "Image18", "ImageEstagio",

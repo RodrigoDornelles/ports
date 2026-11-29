@@ -62,14 +62,24 @@ void canvas_text_out(surface_t *dst, int x, int y, uint32_t color, int size, con
 #define DX_WAVE_LISTS 4
 #define DX_MEMOS 8
 
+/* TDXInput's devices, the keyboard and the joystick, each a set of states
+ * as bits: isUp, isDown, isLeft, isRight, isButton1.. from 0 */
+enum { DX_KEYBOARD, DX_JOYSTICK, DX_DEVICES };
+
+/* a player's pad: the device whose states it is and how many it has; the
+ * players of a device follow one another from its first state. Not given
+ * (all zero), the layout has the usual: player 1 the keyboard's first 8
+ * states, player 2 the joystick's; a game that reads more says so */
+#define DX_PLAYERS 4
+typedef struct {
+    int device, bits;
+} dx_player_t;
+
 typedef struct {
     int width, height;
     const char *images[DX_FORM_IMAGES], *lists[DX_IMAGE_LISTS], *waves[DX_WAVE_LISTS], *memos[DX_MEMOS];
+    dx_player_t players[DX_PLAYERS];
 } form_layout_t;
-
-/* TDXInput: the keyboard (player 1) and the joystick (player 2), each a set
- * of states as bits: isUp, isDown, isLeft, isRight, isButton1.. from 0 */
-enum { DX_KEYBOARD, DX_JOYSTICK, DX_DEVICES };
 
 bool form_create(const uint8_t *exe, size_t size, const form_layout_t *layout);
 surface_t *dx_screen(void);
@@ -83,7 +93,8 @@ void dx_waves_stop(int list, int index);
 void dx_waves_loop(int list, int index, bool looped);
 void dx_terminate(void);
 bool dx_terminated(void);
-void dx_input_set(int device, uint32_t states);
+int dx_players(void);
+void dx_input_player(unsigned player, uint32_t states);
 void dx_input_update(void);
 uint32_t dx_input_states(int device);
 void form_destroy(void);

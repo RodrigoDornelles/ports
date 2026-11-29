@@ -28,7 +28,8 @@ static struct {
         int count;
     } memo[DX_MEMOS];
     surface_t screen;
-    uint32_t input[DX_DEVICES], states[DX_DEVICES];
+    dx_player_t player[DX_PLAYERS];
+    uint32_t pad[DX_PLAYERS], input[DX_DEVICES], states[DX_DEVICES];
 } form;
 
 static int named(const char *const *names, int n, const char *name)
@@ -83,6 +84,8 @@ bool form_create(const uint8_t *exe, size_t size, const form_layout_t *layout)
 {
     form_destroy();
     surface_new(&form.screen, layout->width, layout->height);
+    static const dx_player_t usual[DX_PLAYERS] = { { DX_KEYBOARD, 8 }, { DX_JOYSTICK, 8 } };
+    memcpy(form.player, layout->players[0].bits ? layout->players : usual, sizeof form.player);
     blob_t dfm;
     return pe_resource(exe, size, 10, "TFORM1", &dfm) && dfm_items(dfm.data, dfm.size, from_dfm, (void *)layout);
 }
@@ -295,9 +298,24 @@ bool dx_terminated(void)
     return t;
 }
 
-void dx_input_set(int device, uint32_t states)
+int dx_players(void)
 {
-    form.input[device] = states;
+    int n = 0;
+    while (n < DX_PLAYERS && form.player[n].bits)
+        n++;
+    return n;
+}
+
+void dx_input_player(unsigned player, uint32_t states)
+{
+    int used[DX_DEVICES] = { 0 };
+    form.pad[player] = states;
+    memset(form.input, 0, sizeof form.input);
+    for (int p = 0; p < dx_players(); p++) {
+        int d = form.player[p].device, bits = form.player[p].bits;
+        form.input[d] |= (form.pad[p] & ((1u << bits) - 1)) << used[d];
+        used[d] += bits;
+    }
 }
 
 void dx_input_update(void)

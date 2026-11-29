@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "gamba/delphix.h"
@@ -9,4 +10,4 @@
 extern const form_layout_t fainoufaiti_form;
 void fainoufaiti_vcl(void);
 void fainoufaiti_create(void);
-int fainoufaiti_frame(const uint16_t *keys, int count);
+int fainoufaiti_frame(const uint16_t *keys, int count, bool arcade);

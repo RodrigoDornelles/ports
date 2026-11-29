@@ -5,13 +5,16 @@
  * (FormKeyDown gives Width and Height the same 640, 800, 1024 or 1280),
  * or the size gamba-resolution says (game.c); GDI drawing over what
  * OpenGL drew; its "processing" picture and its two wave lists by
- * name, as its published fields from 2D0h hold them */
+ * name, as its published fields from 2D0h hold them. Its players: 1 has
+ * all the keyboard's states, B A X Y L R L2 START; 2 the joystick's
+ * directions and four buttons (joyGetPos) */
 enum { WAVES_SONS, WAVES_MUSICAS };
 enum { MEMO_TEXTO, MEMO_NOMES, MEMO_CONFIGURACOES, MEMO_CENARIOS };
 
 const form_layout_t chavesarena_form = {
     .width = 640,
     .height = 480,
+    .players = { { DX_KEYBOARD, 12 }, { DX_JOYSTICK, 8 } },
     .images = { "ImagemProcessando" },
     .waves = { [WAVES_SONS] = "DXWaveListSons", [WAVES_MUSICAS] = "DXWaveListMusicas" },
     .memos = { "MemoTexto", "MemoNomes", "MemoConfiguracoes", "MemoCenarios" },

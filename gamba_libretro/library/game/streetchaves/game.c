@@ -1,75 +1,26 @@
-#include <stdlib.h>
-#include <string.h>
-
 #include "gamba/game.h"
 #include "gamba/streetchaves.h"
 
 /* Street Chaves (2004), known by ChavesGolpes, the unit of its moves.
  *
- * Player 1 had the keyboard (arrows, Z X C V), player 2 the joystick (its
- * first four buttons): light punch, light kick, strong punch, strong kick;
- * the screens out of the fight read only the first, to confirm.
- * Modern: B on Z and A on X as RetroArch's keyboard has them, X and Y the
- * strong ones; out of the fight A confirms and B goes back as SELECT does
- * (streetchaves_v1_back); A or START puts a coin in and starts where a
- * player may enter (streetchaves_v1_start), SELECT is F1, the settings.
- * Arcade, as in 2004: the same blows, B (Z) confirming as Z did; SELECT
- * is 5, the coin, START 1 or 2, which needs one.
- * Single button: A is any of the four blows, picked when pressed, and
- * confirms out of the fight; B, X and Y do nothing. */
+ * Two players, a pad each, the arrows and four buttons: B light punch, A
+ * light kick, X strong punch, Y strong kick; out of the fight A or B
+ * confirm and X or Y go back (streetchaves_v1_back). SELECT puts a coin in
+ * and START starts its player, which needs one; with gamba-arcade disabled
+ * START puts it in (streetchaves_v1_start) and starts where a player may
+ * enter. */
 
-enum control { MODERN, ARCADE, SINGLE };
-static enum control control = MODERN;
-static unsigned picked[2];
+static bool arcade;
 
-static const unsigned buttons[4] = {
-    RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_X, RETRO_DEVICE_ID_JOYPAD_Y,
-};
+static const struct retro_variable options[] = { { NULL, NULL } };
 
-static const struct retro_variable options[] = {
-    { "streetchaves-control", "Controls; modern|arcade|single" },
-    { NULL, NULL },
-};
-
-static void describe(void)
-{
-    static const char *blow[4] = { "Soco fraco", "Chute fraco", "Soco forte", "Chute forte" };
-    struct retro_input_descriptor desc[2 * 10 + 1], *d = desc;
-    for (unsigned p = 0; p < 2; p++) {
-#define DESC(id, text) (*d++ = (struct retro_input_descriptor){ p, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_##id, text })
-        DESC(UP, "Cima");
-        DESC(DOWN, "Baixo");
-        DESC(LEFT, "Esquerda");
-        DESC(RIGHT, "Direita");
-        if (control == SINGLE) {
-            DESC(A, "Golpe / Confirma");
-        } else if (control == ARCADE) {
-            for (unsigned b = 0; b < 4; b++)
-                *d++ = (struct retro_input_descriptor){ p, RETRO_DEVICE_JOYPAD, 0, buttons[b], blow[b] };
-        } else {
-            DESC(B, "Soco fraco / Voltar");
-            DESC(A, "Chute fraco / Confirma");
-            DESC(X, "Soco forte");
-            DESC(Y, "Chute forte");
-        }
-        DESC(START, control == ARCADE ? "Comecar (com ficha)" : "Comecar");
-        DESC(SELECT, control == ARCADE ? "Ficha" : "Configuracoes");
-#undef DESC
-    }
-    *d = (struct retro_input_descriptor){ 0 };
-    gamba_describe(desc);
-}
-
-/* gamba-level in place of the Nivel (1 to 8) the game saved, and the
- * controls */
+/* gamba-level in place of the Nivel (1 to 8) the game saved, and gamba-arcade */
 static void configure(void)
 {
     static const int nivel[6] = { 0, 1, 2, 4, 6, 8 };
     if (gamba_level())
         streetchaves_v1_nivel(nivel[gamba_level()]);
-    const char *v = gamba_option("streetchaves-control");
-    control = v && !strcmp(v, "arcade") ? ARCADE : v && !strcmp(v, "single") ? SINGLE : MODERN;
-    describe();
+    arcade = gamba_arcade();
 }
 
 static bool load(const uint8_t *exe, size_t size)
@@ -89,47 +40,31 @@ static void unload(void)
     texts_free();
 }
 
-/* isUp, isDown, isLeft, isRight, isButton1..4 */
-static uint32_t states(uint16_t b, uint16_t press, unsigned port, bool menu)
+/* the directions and the four blows, or out of the fight the directions
+ * and A or B as the one button */
+static uint32_t states(uint16_t held, bool menu)
 {
-    static const unsigned dpad[4] = {
-        RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_DOWN, RETRO_DEVICE_ID_JOYPAD_LEFT, RETRO_DEVICE_ID_JOYPAD_RIGHT,
-    };
-    uint32_t s = 0;
-    for (unsigned i = 0; i < 4; i++)
-        s |= (uint32_t)(b >> dpad[i] & 1) << i;
-    if (menu && control != ARCADE)
-        return s | (uint32_t)GAMBA_PRESSED(b, A) << 4;
-    if (control == SINGLE) {
-        if (GAMBA_PRESSED(press, A))
-            picked[port] = (unsigned)rand() % 4;
-        return s | (uint32_t)GAMBA_PRESSED(b, A) << (4 + picked[port]);
-    }
-    for (unsigned i = 0; i < 4; i++)
-        s |= (uint32_t)(b >> buttons[i] & 1) << (4 + i);
-    return s;
+    uint32_t s = gamba_states(held);
+    return menu ? (s & 15) | (uint32_t)(GAMBA_PRESSED(held, A) || GAMBA_PRESSED(held, B)) << 4 : s & 0xff;
 }
 
 static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_PADS])
 {
-    uint16_t keys[8];
+    uint16_t keys[GAMBA_KEYS];
     int count = 0;
     bool menu = streetchaves_v1_tela() != 7;
     for (unsigned p = 0; p < 2; p++) {
-        dx_input_set(p == 0 ? DX_KEYBOARD : DX_JOYSTICK, states(held[p], pressed[p], p, menu));
-        if (control == ARCADE) {
-            if (GAMBA_PRESSED(pressed[p], START))
-                keys[count++] = p == 0 ? '1' : '2';
-            if (GAMBA_PRESSED(pressed[p], SELECT))
-                keys[count++] = '5';
-            continue;
+        dx_input_player(p, states(held[p], menu));
+        if (GAMBA_PRESSED(pressed[p], START)) {
+            if (arcade)
+                keys[count++] = (uint16_t)('1' + p);
+            else
+                count += streetchaves_v1_start((int)p + 1, keys + count);
         }
-        if (GAMBA_PRESSED(pressed[p], START) || GAMBA_PRESSED(pressed[p], A))
-            count += streetchaves_v1_start((int)p + 1, keys + count);
-        if (control == MODERN && menu && GAMBA_PRESSED(pressed[p], B) && streetchaves_v1_back())
+        if (arcade && GAMBA_PRESSED(pressed[p], SELECT))
+            keys[count++] = '5';
+        if (menu && (GAMBA_PRESSED(pressed[p], X) || GAMBA_PRESSED(pressed[p], Y)) && streetchaves_v1_back())
             keys[count++] = (uint16_t)streetchaves_v1_back();
-        if (GAMBA_PRESSED(pressed[p], SELECT))
-            keys[count++] = 0x70;
     }
     return streetchaves_v1_frame(keys, count);
 }

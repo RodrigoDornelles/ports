@@ -49,12 +49,12 @@ proc fainoufaiti_create() {.exportc, cdecl.} =
   evento(FormCreate, form, 0)
 
 ## a frame of the frontend: the keys pressed since the last to FormKeyDown
-## (a start with no coin in puts one in first, as the arcade's player did),
-## then OnTimer if DXTimer1 runs; its interval, the ms the frame lasts
-proc fainoufaiti_frame(keys: ptr UncheckedArray[uint16], count: cint): cint {.exportc, cdecl.} =
+## (a start with no coin in puts one in first unless arcade), then OnTimer
+## if DXTimer1 runs; its interval, the ms the frame lasts
+proc fainoufaiti_frame(keys: ptr UncheckedArray[uint16], count: cint, arcade: bool): cint {.exportc, cdecl.} =
   x86_heap_reset()
   for i in 0 ..< count:
-    if keys[i] in 0x31'u16 .. 0x33'u16 and rd8(credits) == 0: tecla(0x35)
+    if not arcade and keys[i] in 0x31'u16 .. 0x33'u16 and rd8(credits) == 0: tecla(0x35)
     tecla(uint32(keys[i]))
   if vcl_timer(interval): evento(DXTimer1Timer, 0, 0)
   interval

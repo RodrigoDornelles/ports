@@ -8,36 +8,18 @@
 /* Chaves Arena (2006), known by ChavesArena, its program's unit: drawn
  * with OpenGL 1.1, through the frontend's OpenGL ES 2.
  *
- * Its keyboard (DXInput's Keyboard.Assigns) has the arrows and Z X C V A S
- * D 1 as its states, the menus are picked by number (FormKeyDown); player
- * 2 had the joystick (joyGetPos). Player 1's B A X Y are Z X C V and the
- * numbers 1 to 4, L R L2 are A S D and 5, START is 1, SELECT Esc */
-
-static const unsigned keyboard[12] = {
-    RETRO_DEVICE_ID_JOYPAD_UP, RETRO_DEVICE_ID_JOYPAD_DOWN, RETRO_DEVICE_ID_JOYPAD_LEFT,
-    RETRO_DEVICE_ID_JOYPAD_RIGHT, RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_X,
-    RETRO_DEVICE_ID_JOYPAD_Y, RETRO_DEVICE_ID_JOYPAD_L, RETRO_DEVICE_ID_JOYPAD_R, RETRO_DEVICE_ID_JOYPAD_L2,
-    RETRO_DEVICE_ID_JOYPAD_START,
-};
+ * Player 1's pad
+ * has all its states, B A X Y L R L2 START, and picks the menus by number
+ * (FormKeyDown: B A X Y L are 1 to 5, START 1, SELECT Esc); player 2's
+ * (joyGetPos) the directions and four buttons */
 
 /* gamba-level in place of its DIFICULDADE (1 to 5), every frame, as its
- * DEBUG-DIFICULDADE screen asks before each fight; the pads */
+ * DEBUG-DIFICULDADE screen asks before each fight */
 static int level;
 
 static void configure(void)
 {
     level = gamba_level();
-    static const struct retro_input_descriptor desc[] = {
-#define DESC(p, id, text) { p, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_##id, text }
-        DESC(0, UP, "Cima"), DESC(0, DOWN, "Baixo"), DESC(0, LEFT, "Esquerda"), DESC(0, RIGHT, "Direita"),
-        DESC(0, B, "Z / 1"), DESC(0, A, "X / 2"), DESC(0, X, "C / 3"), DESC(0, Y, "V / 4"),
-        DESC(0, L, "A / 5"), DESC(0, R, "S"), DESC(0, L2, "D"), DESC(0, START, "1"), DESC(0, SELECT, "Esc"),
-        DESC(1, UP, "Cima"), DESC(1, DOWN, "Baixo"), DESC(1, LEFT, "Esquerda"), DESC(1, RIGHT, "Direita"),
-        DESC(1, B, "Botao 1"), DESC(1, A, "Botao 2"), DESC(1, X, "Botao 3"), DESC(1, Y, "Botao 4"),
-#undef DESC
-        { 0 },
-    };
-    gamba_describe(desc);
 }
 
 /* the window's size: the game's square ones (the 640, 800, 1024 or 1280
@@ -60,31 +42,20 @@ static bool load(const uint8_t *exe, size_t size)
 
 static void unload(void) { }
 
+static const gamba_key_t keys[] = {
+    { 0, RETRO_DEVICE_ID_JOYPAD_B, '1' }, { 0, RETRO_DEVICE_ID_JOYPAD_A, '2' }, { 0, RETRO_DEVICE_ID_JOYPAD_X, '3' },
+    { 0, RETRO_DEVICE_ID_JOYPAD_Y, '4' }, { 0, RETRO_DEVICE_ID_JOYPAD_L, '5' },
+    { 0, RETRO_DEVICE_ID_JOYPAD_START, '1' }, { 0, RETRO_DEVICE_ID_JOYPAD_SELECT, 0x1b }, { 0 },
+};
+
 static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_PADS])
 {
-    static const unsigned numbers[5] = {
-        RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_X, RETRO_DEVICE_ID_JOYPAD_Y,
-        RETRO_DEVICE_ID_JOYPAD_L,
-    };
-    uint32_t s = 0, j = 0;
-    for (unsigned i = 0; i < 12; i++)
-        s |= (uint32_t)(held[0] >> keyboard[i] & 1) << i;
-    for (unsigned i = 0; i < 8; i++)
-        j |= (uint32_t)(held[1] >> keyboard[i] & 1) << i;
-    dx_input_set(DX_KEYBOARD, s);
-    dx_input_set(DX_JOYSTICK, j);
-    uint16_t keys[8];
-    int count = 0;
-    for (unsigned i = 0; i < 5; i++)
-        if (pressed[0] >> numbers[i] & 1)
-            keys[count++] = (uint16_t)('1' + i);
-    if (GAMBA_PRESSED(pressed[0], START))
-        keys[count++] = '1';
-    if (GAMBA_PRESSED(pressed[0], SELECT))
-        keys[count++] = 0x1b;
+    uint16_t pressed_keys[GAMBA_KEYS];
+    for (unsigned p = 0; p < 2; p++)
+        dx_input_player(p, gamba_states(held[p]));
     if (level)
         chavesarena_level(level);
-    return chavesarena_frame(keys, count);
+    return chavesarena_frame(pressed_keys, gamba_keys(keys, pressed, pressed_keys));
 }
 
 static const struct retro_variable options[] = { { NULL, NULL } };

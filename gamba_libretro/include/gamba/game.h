@@ -29,7 +29,7 @@ typedef struct {
     bool (*load)(const uint8_t *exe, size_t size);
     void (*unload)(void);
     /* its options read again, the first time and when the frontend
-     * changes them; its input descriptors given (gamba_describe) */
+     * changes them; NULL if it reads none */
     void (*configure)(void);
     /* a frame: each pad's buttons held, and those pressed since the last
      * (RETRO_DEVICE_ID_JOYPAD_* bits); the ms it lasts */
@@ -52,9 +52,28 @@ extern const gamba_game_t *const gamba_games[];
 extern const struct retro_variable gamba_options[];
 int gamba_level(void);
 
-/* the frontend's, for the games: an option's value (NULL if unset), the
- * descriptors of the pads (ending at a 0 description) */
+/* gamba-arcade: a coin is needed to start (the default) or it is not */
+bool gamba_arcade(void);
+
+/* the frontend's, for the games: an option's value (NULL if unset) */
 const char *gamba_option(const char *key);
-void gamba_describe(const struct retro_input_descriptor *desc);
 
 #define GAMBA_PRESSED(b, id) ((b) >> RETRO_DEVICE_ID_JOYPAD_##id & 1)
+
+/* a pad as DXInput's states, the order the games' keys had: isUp, isDown,
+ * isLeft, isRight, then B A X Y L R L2 START as the buttons (platform/core/input.c) */
+uint32_t gamba_states(uint16_t held);
+
+/* the key of FormKeyDown a button pressed is, by player (GAMBA_ANY: any);
+ * the table ends at a key 0 */
+#define GAMBA_ANY (-1)
+typedef struct {
+    int player;
+    unsigned button;
+    uint16_t key;
+} gamba_key_t;
+
+/* the keys of the table the pads pressed give, in keys (GAMBA_KEYS at
+ * most); how many */
+#define GAMBA_KEYS 32
+int gamba_keys(const gamba_key_t *table, const uint16_t pressed[GAMBA_PADS], uint16_t keys[GAMBA_KEYS]);

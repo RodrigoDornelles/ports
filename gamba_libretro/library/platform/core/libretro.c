@@ -52,9 +52,24 @@ const char *gamba_option(const char *key)
     return environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) ? var.value : NULL;
 }
 
-void gamba_describe(const struct retro_input_descriptor *desc)
+/* every pad's buttons as the keys of the originals' keyboard */
+static void describe(void)
 {
-    environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, (void *)desc);
+    static const char *const keys[16] = {
+        [RETRO_DEVICE_ID_JOYPAD_UP] = "Up", [RETRO_DEVICE_ID_JOYPAD_DOWN] = "Down",
+        [RETRO_DEVICE_ID_JOYPAD_LEFT] = "Left", [RETRO_DEVICE_ID_JOYPAD_RIGHT] = "Right",
+        [RETRO_DEVICE_ID_JOYPAD_B] = "Z", [RETRO_DEVICE_ID_JOYPAD_A] = "X", [RETRO_DEVICE_ID_JOYPAD_X] = "C",
+        [RETRO_DEVICE_ID_JOYPAD_Y] = "V", [RETRO_DEVICE_ID_JOYPAD_L] = "A", [RETRO_DEVICE_ID_JOYPAD_R] = "S",
+        [RETRO_DEVICE_ID_JOYPAD_L2] = "D", [RETRO_DEVICE_ID_JOYPAD_START] = "Start",
+        [RETRO_DEVICE_ID_JOYPAD_SELECT] = "Select",
+    };
+    struct retro_input_descriptor desc[GAMBA_PADS * 16 + 1], *d = desc;
+    for (int p = 0; p < dx_players(); p++)
+        for (unsigned id = 0; id < 16; id++)
+            if (keys[id])
+                *d++ = (struct retro_input_descriptor){ (unsigned)p, RETRO_DEVICE_JOYPAD, 0, id, keys[id] };
+    *d = (struct retro_input_descriptor){ 0 };
+    environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, desc);
 }
 
 const uint8_t *gamba_exe(size_t *size)
@@ -175,7 +190,9 @@ bool retro_load_game(const struct retro_game_info *info)
     else {
         gamba_log("%s: %s\n", vfs_exe(), game->name);
         interval = game->interval;
-        game->configure();
+        if (game->configure)
+            game->configure();
+        describe();
         return true;
     }
     retro_unload_game();
@@ -195,7 +212,7 @@ void retro_run(void)
 {
     input_poll_cb();
     bool changed = false;
-    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &changed) && changed)
+    if (game->configure && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &changed) && changed)
         game->configure();
     uint16_t pressed[GAMBA_PADS];
     for (unsigned p = 0; p < GAMBA_PADS; p++) {
