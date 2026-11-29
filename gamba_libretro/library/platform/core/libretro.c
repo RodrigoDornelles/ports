@@ -49,6 +49,11 @@ void gamba_notify(const char *text)
         environ_cb(RETRO_ENVIRONMENT_SET_MESSAGE, &msg);
 }
 
+bool gamba_environment(unsigned cmd, void *data)
+{
+    return environ_cb && environ_cb(cmd, data);
+}
+
 const char *gamba_option(const char *key)
 {
     struct retro_variable var = { key, NULL };
@@ -143,8 +148,8 @@ void retro_deinit(void) { }
 void retro_get_system_info(struct retro_system_info *info)
 {
     memset(info, 0, sizeof *info);
-    info->library_name = "CyberGamba";
-    info->library_version = "0.1";
+    info->library_name = GAMBA_CORE;
+    info->library_version = GAMBA_VERSION;
     info->valid_extensions = "exe|zip|rar";
     info->need_fullpath = true;
     info->block_extract = true;
@@ -206,8 +211,10 @@ bool retro_load_game(const struct retro_game_info *info)
         gamba_log("%s: %s did not load\n", vfs_exe(), game->name);
     else {
         gamba_log("%s: %s\n", vfs_exe(), game->name);
-        if (game->players && game->netgame)
+        if (game->players && game->netgame) {
             environ_cb(RETRO_ENVIRONMENT_SET_NETPACKET_INTERFACE, (void *)multiplayer_interface());
+            lobby_boot();
+        }
         form_baseline();
         interval = game->interval;
         if (game->configure)
@@ -269,6 +276,14 @@ static void run_frame(const uint16_t pads[GAMBA_PADS], const uint16_t pressed[GA
     audio_batch_cb(audio, frames);
 }
 
+/* no frame of the game: what it drew last (the lobby's menu, if it is up) and silence */
+static void still_frame(void)
+{
+    present();
+    static int16_t silence[2 * (DX_RATE / 10)];
+    audio_batch_cb(silence, audio_frames());
+}
+
 /* no frame of the game: what it drew last, with what the session says over it, and silence */
 static void wait_frame(void)
 {
@@ -279,9 +294,7 @@ static void wait_frame(void)
         canvas_fill_rect(s, 0, s->h - 22, s->w, s->h, 0);
         canvas_text_out(s, (s->w - w) / 2, s->h - 20, 0xFFFFFF, 10, text);
     }
-    present();
-    static int16_t silence[2 * (DX_RATE / 10)];
-    audio_batch_cb(silence, audio_frames());
+    still_frame();
 }
 
 void retro_run(void)
@@ -290,6 +303,10 @@ void retro_run(void)
     bool changed = false;
     if (game->configure && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &changed) && changed)
         game->configure();
+    if (game->players && lobby_frame(pad(0))) {
+        still_frame();
+        return;
+    }
     if (mp_active()) {
         uint16_t nh[GAMBA_PADS] = { 0 }, np[GAMBA_PADS] = { 0 };
         int r = mp_step(pad(0), nh, np);
@@ -487,5 +504,20 @@ const char *gamba_net_username(void)
     if (environ_cb(RETRO_ENVIRONMENT_GET_USERNAME, &name) && name && *name)
         return name;
     return "Player";
+}
+
+const char *gamba_net_game_name(void)
+{
+    return game ? game->name : "";
+}
+
+int gamba_net_players(void)
+{
+    return game ? game->players : 0;
+}
+
+const char *gamba_net_version(void)
+{
+    return GAMBA_VERSION;
 }
 

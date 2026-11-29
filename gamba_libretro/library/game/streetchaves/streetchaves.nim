@@ -84,6 +84,7 @@ proc streetchaves_netgame() {.exportc, cdecl.} =
   tela := 1
   creditos := 2
   contador := 0
+  at(Byte, 0x4b44e0) := 0        ## a second player may come in at the selection (FormCreate leaves it shut)
   FormKeyDown(Word(ord('1')))
   FormKeyDown(Word(ord('2')))
 

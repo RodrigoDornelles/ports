@@ -14,6 +14,8 @@
  * it stops keeping the pads together itself while the interface is set. */
 
 #define GAMBA_PROTOCOL "gamba-1"
+#define GAMBA_VERSION "0.1"
+#define GAMBA_CORE "CyberGamba"
 
 /* what a frame is, by mp_step: the game's as ever, a frame with the pads the
  * session gave, or none (the status says why) */
@@ -24,6 +26,25 @@ const struct retro_netpacket_callback *multiplayer_interface(void);
 void mp_send(uint16_t to, const void *buf, size_t len);
 void mp_poll_receive(void);
 uint32_t mp_now_ms(void);
+
+/* the frontend's calls for rooms (library/multiplayer/lobby.c), which only a
+ * frontend of ours answers (dopo/netplay.h): the lobby's list, hosting a
+ * room, joining one, leaving */
+bool lobby_available(void);
+int lobby_list(bool refresh, const char **json, size_t *size);
+void lobby_host(const char *game, bool listed, const char *relay, unsigned players);
+void lobby_join(const char *host, uint16_t port, const char *session);
+void lobby_leave(void);
+bool lobby_browser(void);
+void lobby_draw(const char *title, const char *body, int selected, const char *footer);
+const char *gamba_net_game_name(void);
+int gamba_net_players(void);
+const char *gamba_net_version(void);
+bool gamba_environment(unsigned cmd, void *data);
+
+/* the lobby's menus, in Nim (lobby.nim): whether the game is not to run this frame */
+void lobby_boot(void);
+bool lobby_frame(uint16_t pad);
 
 /* the session's, in Nim */
 void mp_on_start(uint16_t client_id);

@@ -3,4 +3,4 @@
 ## through include/gamba/<game>.h.
 
 import game/streetchaves/streetchaves, game/madrugaworld/madrugaworld, game/chavesarena/chavesarena,
-  game/madrugahome/madrugahome, game/fainoufaiti/fainoufaiti, multiplayer/session
+  game/madrugahome/madrugahome, game/fainoufaiti/fainoufaiti, multiplayer/session, multiplayer/lobby

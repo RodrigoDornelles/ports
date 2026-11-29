@@ -217,6 +217,11 @@ proc mp_on_disconnected(id: uint16) {.exportc, cdecl.} =
 
 proc mp_active(): bool {.exportc, cdecl.} = phase != Off
 
+## where the session is, for the lobby's menus
+proc inSession*(): bool = phase notin {Off, Alone}
+proc hostWaiting*(): bool = host and phase == Alone
+proc sessionOff*(): bool = phase == Off
+
 proc mp_frame(): uint32 {.exportc, cdecl.} = frame
 
 proc mp_status(): cstring {.exportc, cdecl.} = cstring(say)

@@ -142,7 +142,7 @@ else()
     add_library(gamba_libretro SHARED "${gamba_files}")
     target_link_options(gamba_libretro PRIVATE -Wl,--no-undefined)
 endif()
-target_include_directories(gamba_libretro PRIVATE "${GAMBA_DIR}/include" "${GAMBA_INCLUDE_GENERATED}")
+target_include_directories(gamba_libretro PRIVATE "${GAMBA_DIR}/include" "${GAMBA_INCLUDE_GENERATED}" "${DOPO_DIR}/include")
 target_include_directories(gamba_libretro SYSTEM PRIVATE "${GAMBA_LIBRETRO_DIR}" "${GAMBA_STB_DIR}")
 target_compile_definitions(gamba_libretro PRIVATE _DEFAULT_SOURCE)
 # -ffp-contract=off: no fused multiply-add where the compiler finds one, which
