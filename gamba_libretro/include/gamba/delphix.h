@@ -98,6 +98,8 @@ void dx_input_player(unsigned player, uint32_t states);
 void dx_input_update(void);
 uint32_t dx_input_states(int device);
 void form_destroy(void);
+/* delphix.nim's variables, in a game's state (gamba/state.h) */
+void delphix_state(void *s);
 image_t *form_image(int image);
 /* a TMemo's Lines as its DFM gives them */
 int form_memo_count(int memo);
@@ -113,6 +115,7 @@ int dx_waves_add(int list);
 int dx_waves_count(int list);
 bool dx_waves_load(int list, int index, const char *name);
 const wave_t *dx_waves_get(int list, int index);
+bool dx_wave_find(const wave_t *wave, int *list, int *index);
 
 /* TMediaPlayer, a player each, on MIDI files: their length and where they
  * are, in ms of the game's frames */

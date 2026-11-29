@@ -11,3 +11,4 @@ extern const form_layout_t fainoufaiti_form;
 void fainoufaiti_vcl(void);
 void fainoufaiti_create(void);
 int fainoufaiti_frame(const uint16_t *keys, int count, bool arcade);
+void fainoufaiti_state(void *s);

@@ -47,3 +47,7 @@ proc streetchaves_start(p: cint, keys: ptr UncheckedArray[uint16]): cint {.expor
     inc result
   keys[result] = uint16(if p == 1: '1' else: '2')
   inc result
+
+## what the game keeps in Nim: the language its texts are read in
+proc streetchaves_state(s: pointer) {.exportc, cdecl.} =
+  state(s, idiomaCarregado)

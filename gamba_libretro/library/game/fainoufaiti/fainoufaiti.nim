@@ -58,3 +58,7 @@ proc fainoufaiti_frame(keys: ptr UncheckedArray[uint16], count: cint, arcade: bo
     tecla(uint32(keys[i]))
   if vcl_timer(interval): evento(DXTimer1Timer, 0, 0)
   interval
+
+## what the game keeps in Nim: the frame's interval
+proc fainoufaiti_state(s: pointer) {.exportc, cdecl.} =
+  state(s, interval)

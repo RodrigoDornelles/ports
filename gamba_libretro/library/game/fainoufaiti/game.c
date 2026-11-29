@@ -38,6 +38,12 @@ static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_P
 
 static const struct retro_variable options[] = { { NULL, NULL } };
 
+static void state(state_t *s)
+{
+    delphix_state(s);
+    fainoufaiti_state(s);
+}
+
 const gamba_game_t fainoufaiti_game = {
     .name = "Fainou Faiti",
     .unit = "FAINOUF",
@@ -46,5 +52,6 @@ const gamba_game_t fainoufaiti_game = {
     .load = load,
     .unload = unload,
     .configure = configure,
+    .state = state,
     .frame = frame,
 };

@@ -8,6 +8,8 @@
 
 #include "gamba/game.h"
 #include "gamba/opengl.h"
+#include "gamba/state.h"
+#include "gamba/x86.h"
 
 /* The frontend: the game the exe is (games.c) loaded, run a frame at a
  * time as long as its DXTimer1 ticked, and heard */
@@ -268,9 +270,103 @@ bool retro_load_game_special(unsigned type, const struct retro_game_info *info, 
     return false;
 }
 
-size_t retro_serialize_size(void) { return 0; }
-bool retro_serialize(void *data, size_t size) { (void)data; (void)size; return false; }
-bool retro_unserialize(const void *data, size_t size) { (void)data; (void)size; return false; }
+/* the state of a game, as the frontend saves and loads it, to rewind, to
+ * resume and for a netplay peer to be given: what the machine, the VCL, the
+ * form, the mixer and the game keep, packed (gamba/state.h) */
+#define STATE_MAGIC 0x41424d47u /* GMBA */
+#define STATE_VERSION 1u
+
+typedef struct {
+    uint32_t magic, version, game, size, packed;
+} state_header_t;
+
+static bool run_state(state_t *s)
+{
+    STATE(s, held);
+    STATE(s, interval);
+    STATE(s, audio_rest);
+    x86_state(s);
+    vcl_state(s);
+    form_state(s);
+    sound_state(s);
+    media_state(s);
+    game->state(s);
+    return s->ok;
+}
+
+static uint32_t game_index(void)
+{
+    uint32_t i = 0;
+    while (gamba_games[i] != game)
+        i++;
+    return i;
+}
+
+/* the state written, packed, in a buffer of its own: the header and what
+ * follows it; NULL if the game keeps none or it cannot be written */
+static uint8_t *state_write(size_t *size)
+{
+    if (!game || !game->state)
+        return NULL;
+    state_t s = { .saving = true, .ok = true };
+    if (!run_state(&s)) {
+        free(s.p);
+        return NULL;
+    }
+    uint8_t *out = malloc(sizeof(state_header_t) + 2 * s.n + 64);
+    size_t packed = out ? state_pack(s.p, s.n, out + sizeof(state_header_t)) : 0;
+    free(s.p);
+    if (!packed) {
+        free(out);
+        return NULL;
+    }
+    state_header_t h = { STATE_MAGIC, STATE_VERSION, game_index(), (uint32_t)s.n, (uint32_t)packed };
+    memcpy(out, &h, sizeof h);
+    *size = sizeof h + packed;
+    return out;
+}
+
+/* what a state may grow to: it holds the pictures a game has loaded */
+size_t retro_serialize_size(void)
+{
+    size_t size;
+    uint8_t *out = state_write(&size);
+    free(out);
+    return out ? size + size / 2 + 65536 : 0;
+}
+
+bool retro_serialize(void *data, size_t size)
+{
+    size_t n;
+    uint8_t *out = state_write(&n);
+    if (!out || n > size) {
+        free(out);
+        return false;
+    }
+    memcpy(data, out, n);
+    memset((uint8_t *)data + n, 0, size - n);
+    free(out);
+    return true;
+}
+
+bool retro_unserialize(const void *data, size_t size)
+{
+    state_header_t h;
+    if (!game || !game->state || size < sizeof h)
+        return false;
+    memcpy(&h, data, sizeof h);
+    if (h.magic != STATE_MAGIC || h.version != STATE_VERSION || h.game != game_index() || h.size > (1u << 28) ||
+        h.packed > size - sizeof h)
+        return false;
+    state_t s = { .p = malloc(h.size ? h.size : 1), .n = 0, .cap = h.size, .ok = true };
+    if (!s.p || !state_unpack((const uint8_t *)data + sizeof h, h.packed, s.p, h.size)) {
+        free(s.p);
+        return false;
+    }
+    bool ok = run_state(&s) && s.n == h.size;
+    free(s.p);
+    return ok;
+}
 void retro_cheat_reset(void) { }
 void retro_cheat_set(unsigned index, bool enabled, const char *code) { (void)index; (void)enabled; (void)code; }
 unsigned retro_get_region(void) { return RETRO_REGION_NTSC; }

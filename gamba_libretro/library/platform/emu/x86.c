@@ -5,6 +5,7 @@
 
 #include "gamba/opengl.h"
 #include "gamba/platform.h"
+#include "gamba/state.h"
 #include "gamba/x86.h"
 
 #define STACK_TOP 0x00110000u
@@ -15,8 +16,8 @@ static uint32_t heap_used;
 
 x86_t x86 = { .r = { [X86_ESP] = STACK_TOP, [X86_EBP] = STACK_TOP } };
 x86_region_t x86_regions[X86_REGIONS] = {
-    { STACK_TOP - sizeof stack, sizeof stack, stack },
-    { HEAP, sizeof heap, heap },
+    { STACK_TOP - sizeof stack, sizeof stack, stack, false },
+    { HEAP, sizeof heap, heap, false },
 };
 const char *(*x86_literal)(uint32_t at, uint32_t *len);
 
@@ -28,14 +29,43 @@ static struct {
     x86_hook_fn fn;
 } hooks[32];
 
-void x86_map(uint32_t base, void *mem, uint32_t size)
+static void map(uint32_t base, void *mem, uint32_t size, bool state)
 {
     for (int i = 0; i < X86_REGIONS; i++)
         if (!x86_regions[i].mem || x86_regions[i].base == base) {
-            x86_regions[i] = (x86_region_t){ base, size, mem };
+            x86_regions[i] = (x86_region_t){ base, size, mem, state };
             return;
         }
     x86_fail("no room to map", base);
+}
+
+void x86_map(uint32_t base, void *mem, uint32_t size)
+{
+    map(base, mem, size, true);
+}
+
+void x86_map_rom(uint32_t base, void *mem, uint32_t size)
+{
+    map(base, mem, size, false);
+}
+
+static uint32_t clock_ms;
+
+/* the machine and what it holds: registers, the x87, every region the game
+ * writes, the random seed and the clock the time is read from */
+void x86_state(state_t *s)
+{
+    /* the machine's struct as this build lays it out: a state of another layout is not read */
+    uint32_t layout = sizeof x86;
+    STATE(s, layout);
+    if (layout != sizeof x86)
+        s->ok = false;
+    STATE(s, x86);
+    STATE(s, RandSeed);
+    STATE(s, clock_ms);
+    for (int i = 0; i < X86_REGIONS; i++)
+        if (x86_regions[i].mem && x86_regions[i].state)
+            state_bytes(s, x86_regions[i].mem, x86_regions[i].size);
 }
 
 void x86_hook(uint32_t target, x86_hook_fn fn)

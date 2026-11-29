@@ -7,6 +7,7 @@
 #include "libretro.h"
 
 #include "gamba/delphix.h"
+#include "gamba/state.h"
 
 /* the pads a game reads: Fainou Faiti has three players, the others two */
 #define GAMBA_PADS 3
@@ -31,6 +32,9 @@ typedef struct {
     /* its options read again, the first time and when the frontend
      * changes them; NULL if it reads none */
     void (*configure)(void);
+    /* what it keeps outside the machine and the platform (its Nim's variables),
+     * written or read (gamba/state.h); NULL, a game with no state to save */
+    void (*state)(state_t *s);
     /* a frame: each pad's buttons held, and those pressed since the last
      * (RETRO_DEVICE_ID_JOYPAD_* bits); the ms it lasts */
     int (*frame)(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_PADS]);

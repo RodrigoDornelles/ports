@@ -26,6 +26,12 @@ static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_P
 
 static const struct retro_variable options[] = { { NULL, NULL } };
 
+static void state(state_t *s)
+{
+    delphix_state(s);
+    madrugahome_state(s);
+}
+
 const gamba_game_t madrugahome_game = {
     .name = "Madruga Goes Home",
     .unit = "MadrugaHome",
@@ -33,5 +39,6 @@ const gamba_game_t madrugahome_game = {
     .options = options,
     .load = load,
     .unload = unload,
+    .state = state,
     .frame = frame,
 };

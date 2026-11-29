@@ -30,12 +30,15 @@ extern x86_t x86;
 typedef struct {
     uint32_t base, size;
     uint8_t *mem;
+    bool state; /* part of the game's state: not the stack nor the heap, which a frame starts afresh, nor the code */
 } x86_region_t;
 
 #define X86_REGIONS 16
 extern x86_region_t x86_regions[X86_REGIONS];
 
 void x86_map(uint32_t base, void *mem, uint32_t size);
+/* memory the game only reads, the code, which a state leaves out */
+void x86_map_rom(uint32_t base, void *mem, uint32_t size);
 
 /* the routines of Delphi's RTL, the VCL and DelphiX the lifted code calls,
  * by name: each game's assembly/symbols gives their addresses in its exe,

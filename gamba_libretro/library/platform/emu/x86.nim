@@ -1,6 +1,9 @@
 ## The Nim side of include/gamba/x86.h, the machine the lifted code runs on:
 ## its registers, its stack and its memory map.
 
+import state
+export state
+
 type X86 {.importc: "x86_t", header: "gamba/x86.h".} = object
   r: array[8, uint32]
 
@@ -15,6 +18,7 @@ proc `[]=`*(r: Reg, v: uint32) = x86.r[ord(r)] = v
 proc push*(v: uint32) {.importc: "push32", header: "gamba/x86.h".}
 proc pop*(): uint32 {.importc: "pop32", header: "gamba/x86.h".}
 proc x86_map(base: uint32, mem: pointer, size: uint32) {.importc, header: "gamba/x86.h".}
+proc x86_map_rom(base: uint32, mem: pointer, size: uint32) {.importc, header: "gamba/x86.h".}
 
 ## the bytes of the code's address base..base+size are mem's
 proc map*(base: uint32, mem: pointer, size: int) = x86_map(base, mem, uint32(size))
@@ -38,7 +42,10 @@ proc copySections*() =
     let len = min(int(u32(h + 16)), vsize)
     sections[s] = newSeq[byte]((vsize + 0xfff) and not 0xfff)
     if raw + len <= int(size): copyMem(addr sections[s][0], addr exe[raw], len)
-    map(0x400000'u32 + u32(h + 12), addr sections[s][0], sections[s].len)
+    if s == 0:
+      x86_map_rom(0x400000'u32 + u32(h + 12), addr sections[s][0], uint32(sections[s].len))
+    else:
+      map(0x400000'u32 + u32(h + 12), addr sections[s][0], sections[s].len)
 
 proc rd32*(a: uint32): uint32 {.importc, header: "gamba/x86.h".}
 proc wr32*(a, v: uint32) {.importc, header: "gamba/x86.h".}

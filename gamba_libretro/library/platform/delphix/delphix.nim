@@ -2,7 +2,8 @@
 ## over the C of platform/delphix and platform/core, named as the Delphi code
 ## named it.
 
-import ../emu/pascal
+import ../emu/[pascal, state]
+export state
 
 type
   TColor* = Cardinal
@@ -233,3 +234,9 @@ var KeyAssigns*: array[TDXInputState, array[3, Integer]] = [
 ## DXTimer1: the frontend runs OnTimer while enabled, at Interval ms
 var TimerEnabled* = true
 var TimerInterval*: Integer = 1
+
+## what delphix.nim keeps: the timer and the keys the game assigns
+proc delphix_state*(s: pointer) {.exportc, cdecl.} =
+  state(s, TimerEnabled)
+  state(s, TimerInterval)
+  state(s, KeyAssigns)

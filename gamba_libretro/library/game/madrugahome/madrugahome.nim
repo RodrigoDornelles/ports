@@ -52,3 +52,7 @@ proc madrugahome_frame(keys: ptr UncheckedArray[uint16], count: cint): cint {.ex
     evento(FormKeyDown, form, key, 0)
   if vcl_timer(interval): evento(DXTimer1Timer, 0, 0)
   interval
+
+## what the game keeps in Nim: the frame's interval
+proc madrugahome_state(s: pointer) {.exportc, cdecl.} =
+  state(s, interval)

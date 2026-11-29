@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "gamba/delphix.h"
+#include "gamba/state.h"
 
 /* TMediaPlayer on a MIDI file through MCI: Open, Play, Stop, Rewind (a
  * seek to the start), Length and Position in ms. Played as the game's
@@ -164,4 +165,13 @@ void media_close(void)
     for (int i = 0; i < DX_PLAYERS; i++)
         free(players[i].data);
     memset(players, 0, sizeof players);
+}
+
+/* where each player is: the MIDI is the file's, opened again by the game */
+void media_state(state_t *s)
+{
+    for (int i = 0; i < DX_PLAYERS; i++) {
+        STATE(s, players[i].position);
+        STATE(s, players[i].playing);
+    }
 }

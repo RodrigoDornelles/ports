@@ -1,6 +1,7 @@
 #include <string.h>
 
 #include "gamba/delphix.h"
+#include "gamba/state.h"
 
 #define CHANNELS 32
 
@@ -77,5 +78,24 @@ void dx_mix(int16_t *out, size_t frames)
             out[i] = (int16_t)(mix[i] > 32767 ? 32767 : mix[i] < -32768 ? -32768 : mix[i]);
         out += 2 * n;
         frames -= n;
+    }
+}
+
+/* what is playing: the wave by where it is in the lists, and how far */
+void sound_state(state_t *s)
+{
+    if (!s->saving)
+        dx_stop_all();
+    for (int i = 0; i < CHANNELS; i++) {
+        int list = -1, index = -1;
+        if (s->saving && channel[i].wave)
+            dx_wave_find(channel[i].wave, &list, &index);
+        STATE(s, list);
+        STATE(s, index);
+        STATE(s, channel[i].pos);
+        STATE(s, channel[i].step);
+        STATE(s, channel[i].loop);
+        if (!s->saving)
+            channel[i].wave = list >= 0 ? dx_waves_get(list, index) : NULL;
     }
 }

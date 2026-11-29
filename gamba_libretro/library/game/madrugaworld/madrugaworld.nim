@@ -53,3 +53,7 @@ proc madrugaworld_frame(keys: ptr UncheckedArray[uint16], count: cint): cint {.e
   if vcl_timer(interval): evento(DXTimer1Timer, 0, 0)
   media_advance(uint32(interval))
   interval
+
+## what the game keeps in Nim: the frame's interval
+proc madrugaworld_state(s: pointer) {.exportc, cdecl.} =
+  state(s, interval)

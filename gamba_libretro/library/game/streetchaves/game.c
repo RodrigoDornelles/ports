@@ -80,6 +80,12 @@ static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_P
     return streetchaves_frame(keys, count);
 }
 
+static void state(state_t *s)
+{
+    delphix_state(s);
+    streetchaves_state(s);
+}
+
 const gamba_game_t streetchaves_game = {
     .name = "Street Chaves",
     .unit = "ChavesGolpes",
@@ -88,5 +94,6 @@ const gamba_game_t streetchaves_game = {
     .load = load,
     .unload = unload,
     .configure = configure,
+    .state = state,
     .frame = frame,
 };

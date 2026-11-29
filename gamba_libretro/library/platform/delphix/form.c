@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "gamba/delphix.h"
+#include "gamba/state.h"
 
 typedef struct {
     surface_t surface;
@@ -11,6 +12,7 @@ typedef struct {
     uint8_t *data;
     wave_t wave;
     bool ok, looped;
+    char *name; /* the file it was loaded from, none of the DFM's */
 } sound_t;
 
 static struct {
@@ -106,8 +108,10 @@ void form_destroy(void)
         free(form.list[l].item);
     }
     for (int l = 0; l < DX_WAVE_LISTS; l++) {
-        for (int i = 0; i < form.waves[l].count; i++)
+        for (int i = 0; i < form.waves[l].count; i++) {
             free(form.waves[l].item[i].data);
+            free(form.waves[l].item[i].name);
+        }
         free(form.waves[l].item);
     }
     memset(&form, 0, sizeof form);
@@ -210,7 +214,9 @@ bool dx_waves_load(int list, int index, const char *name)
         return false;
     }
     free(s->data);
+    free(s->name);
     s->data = data;
+    s->name = strdup(name);
     s->wave = wave;
     return s->ok = true;
 }
@@ -347,4 +353,97 @@ bool dx_images_load(int list, int index, const char *name, bool transparent, uin
     surface_from_image(s, &img, transparent, color);
     image_free(&img);
     return true;
+}
+
+/* where a wave is in the lists, for the mixer's state to say it */
+bool dx_wave_find(const wave_t *wave, int *list, int *index)
+{
+    for (int l = 0; l < DX_WAVE_LISTS; l++)
+        for (int i = 0; i < form.waves[l].count; i++)
+            if (form.waves[l].item[i].ok && &form.waves[l].item[i].wave == wave) {
+                *list = l;
+                *index = i;
+                return true;
+            }
+    return false;
+}
+
+/* a surface: its size, color key and pixels */
+static void surface_state(state_t *s, surface_t *sf)
+{
+    int w = sf->w, h = sf->h;
+    STATE(s, w);
+    STATE(s, h);
+    if (!s->saving && s->ok) {
+        if (w < 0 || h < 0 || (size_t)w * (size_t)h > (1u << 26)) {
+            s->ok = false;
+            return;
+        }
+        if (w != sf->w || h != sf->h || !sf->px) {
+            surface_free(sf);
+            if (w || h)
+                surface_new(sf, w, h);
+        }
+    }
+    STATE(s, sf->transparent);
+    STATE(s, sf->key);
+    if (sf->px)
+        state_bytes(s, sf->px, (size_t)sf->w * (size_t)sf->h * sizeof *sf->px);
+}
+
+/* the pad, the pictures the games load into their lists, the waves they
+ * load from files; the screen is drawn again every frame, the form's TImages
+ * are read to make the items, and the DFM's pictures and waves are the exe's */
+void form_state(state_t *s)
+{
+    STATE(s, form.pad);
+    STATE(s, form.input);
+    STATE(s, form.states);
+    for (int l = 0; l < DX_IMAGE_LISTS; l++) {
+        int n = form.list[l].count;
+        STATE(s, n);
+        if (!s->saving && s->ok) {
+            if (n < 0 || n > 1 << 16) {
+                s->ok = false;
+                return;
+            }
+            for (int i = n; i < form.list[l].count; i++)
+                surface_free(&form.list[l].item[i].surface);
+            form.list[l].item = realloc(form.list[l].item, (size_t)(n ? n : 1) * sizeof(picture_t));
+            for (int i = form.list[l].count; i < n; i++)
+                memset(&form.list[l].item[i], 0, sizeof(picture_t));
+            form.list[l].count = n;
+        }
+        for (int i = 0; s->ok && i < n; i++)
+            surface_state(s, &form.list[l].item[i].surface);
+    }
+    for (int l = 0; l < DX_WAVE_LISTS; l++) {
+        int n = form.waves[l].count;
+        STATE(s, n);
+        if (!s->saving && s->ok) {
+            if (n < 0 || n > 1 << 16) {
+                s->ok = false;
+                return;
+            }
+            while (form.waves[l].count < n)
+                dx_waves_add(l);
+        }
+        for (int i = 0; s->ok && i < n && i < form.waves[l].count; i++) {
+            sound_t *w = &form.waves[l].item[i];
+            uint32_t len = w->name ? (uint32_t)strlen(w->name) : 0;
+            STATE(s, len);
+            char name[512] = "";
+            if (len >= sizeof name) {
+                s->ok = false;
+                return;
+            }
+            if (s->saving && len)
+                memcpy(name, w->name, len);
+            state_bytes(s, name, len);
+            name[len] = 0;
+            STATE(s, w->looped);
+            if (!s->saving && len && (!w->name || strcmp(w->name, name)))
+                dx_waves_load(l, i, name);
+        }
+    }
 }

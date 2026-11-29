@@ -10,3 +10,4 @@ extern const form_layout_t madrugahome_form;
 void madrugahome_vcl(void);
 void madrugahome_create(void);
 int madrugahome_frame(const uint16_t *keys, int count);
+void madrugahome_state(void *s);

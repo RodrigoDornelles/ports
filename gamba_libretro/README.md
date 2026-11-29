@@ -85,3 +85,6 @@ dump FAINOUF.exe library/game/fainoufaiti/assembly/dump.tar.xz \
 ```
 
 Every game's random draws from one seed (`randomize_seed`, what `Randomize` took): the time of the day, as in 2004, unless `randomize_seed_set` gave one before the game loaded, which is where netplay's handshake will agree it between the peers; with the same seed and the same pads a game plays the same. The floats are built with `-ffp-contract=off` (no fused multiply-add where only some architectures have it) and Sin and Cos are the core's own.
+
+A game's state is saved and loaded as the frontend asks (`retro_serialize`, `library/platform/core/state.c`): what the machine holds (registers, the x87, every region of memory the game writes, the random seed), the VCL's canvases and timer, the pictures and waves the game loaded into its lists, the mixer and the MIDI players, the pads, and what the game keeps in Nim (`state` of its descriptor), packed with a small LZ77. The code, the stack and the heap, the screen (drawn again each frame) and the form's TImages (read to make the lists' pictures) are left out. A state loaded into a game just started, even with another seed, plays on as the one that saved it did; one of another game, version or layout, or cut or damaged, is refused. Chaves Arena has none yet: it keeps its OpenGL state elsewhere.
+

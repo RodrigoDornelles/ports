@@ -4,6 +4,7 @@
 
 #include "gamba/delphix.h"
 #include "gamba/streetchaves.h"
+#include "gamba/state.h"
 #include "gamba/x86.h"
 
 /* The form and its components as the lifted code reaches them: objects
@@ -604,4 +605,37 @@ bool vcl_call(uint32_t target)
         return true;
     }
     return false;
+}
+
+/* the canvases' pens, brushes and fonts, the timer, the bitmaps there are
+ * (what they hold is drawn again each frame) and the language; the objects
+ * the code reads are in the machine's regions */
+void vcl_state(state_t *s)
+{
+    int count = bitmap_count;
+    uint32_t layout = sizeof canvases + sizeof timer;
+    STATE(s, layout);
+    if (layout != sizeof canvases + sizeof timer)
+        s->ok = false;
+    STATE(s, language);
+    STATE(s, input);
+    STATE(s, timer);
+    STATE(s, canvases);
+    STATE(s, count);
+    if (!s->saving && s->ok) {
+        if (count < 0 || count > MAX_BITMAPS) {
+            s->ok = false;
+            return;
+        }
+        for (; bitmap_count < count; bitmap_count++) {
+            memset(&bitmaps[bitmap_count], 0, sizeof bitmaps[bitmap_count]);
+            image_new(&bitmaps[bitmap_count].image, 0, 0);
+        }
+        while (bitmap_count > count)
+            image_free(&bitmaps[--bitmap_count].image);
+    }
+    for (int b = 0; s->ok && b < bitmap_count; b++) {
+        STATE(s, bitmaps[b].transparent);
+        STATE(s, bitmaps[b].color);
+    }
 }
