@@ -204,6 +204,7 @@ void opengl_zoom(float factor, float up)
 
 static void state(gl_draw_t *d)
 {
+    memset(d, 0, sizeof *d);
     memcpy(d->modelview, gl.stack[0][gl.depth[0]], sizeof d->modelview);
     memcpy(d->projection, gl.stack[1][gl.depth[1]], sizeof d->projection);
     for (int col = 0; col < 4; col++)

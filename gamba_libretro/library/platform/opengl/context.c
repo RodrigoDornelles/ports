@@ -111,6 +111,14 @@ static bool ready, swapped;
 static GLuint program, buffer, overlay;
 static int overlay_w, overlay_h, overlay_base;
 
+/* the draws waiting to be drawn together (gles_draw) */
+static gl_vertex_t *batch;
+static int batch_count, batch_size;
+static unsigned batch_mode;
+static gl_draw_t batch_state, applied;
+static bool pending, applied_valid, primed;
+static int stat_draws, stat_batches, stat_vertices, stat_frames;
+
 void opengl_overlay_base(int width)
 {
     overlay_base = width;
@@ -195,6 +203,8 @@ static void context_reset(void)
 static void context_destroy(void)
 {
     ready = false;
+    pending = primed = false;
+    batch_count = 0;
 }
 
 bool opengl_context(retro_environment_t environ_cb, const char *vertex, const char *fragment)
@@ -217,6 +227,7 @@ bool opengl_context(retro_environment_t environ_cb, const char *vertex, const ch
 void opengl_frame_begin(surface_t *s)
 {
     swapped = false;
+    primed = false;
     canvas_fill_rect(s, 0, 0, s->w, s->h, OPENGL_KEY);
     if (!ready)
         return;
@@ -224,6 +235,8 @@ void opengl_frame_begin(surface_t *s)
     glViewport(0, 0, s->w, s->h);
     glDisable(GL_SCISSOR_TEST);
 }
+
+static void finish(void);
 
 /* SwapBuffers */
 void gles_swap(void)
@@ -280,10 +293,12 @@ static void put_overlay(const surface_t *s)
 
 bool opengl_frame_end(const surface_t *s)
 {
-    if (!ready || !swapped)
+    if (!ready)
         return false;
-    put_overlay(s);
-    return true;
+    if (swapped)
+        put_overlay(s);
+    finish();
+    return swapped;
 }
 
 void opengl_close(void)
@@ -372,53 +387,184 @@ static void toggle(GLenum cap, bool on)
     (on ? glEnable : glDisable)(cap);
 }
 
-void gles_clear(unsigned mask, const float color[4])
+#define GL_LINES 0x0001
+#define GL_TRIANGLES 0x0004
+#define GL_TRIANGLE_STRIP 0x0005
+#define GL_TRIANGLE_FAN 0x0006
+
+/* the draws wait until the state changes: their vertices already in eye
+ * space (the modelview applied here, not by one uniform per draw), as
+ * triangles or lines, drawn by one glDrawArrays */
+
+static void apply(const gl_draw_t *d)
 {
-    if (!ready)
-        return;
-    glClearColor(color[0], color[1], color[2], color[3]);
-    glClear(mask);
+    gl_draw_t *a = &applied;
+    bool all = !applied_valid;
+    if (all || a->blend != d->blend)
+        toggle(GL_BLEND, d->blend);
+    if (all || a->depth != d->depth)
+        toggle(GL_DEPTH_TEST, d->depth);
+    if (all || a->cull != d->cull)
+        toggle(GL_CULL_FACE, d->cull);
+    if (all || a->blend_src != d->blend_src || a->blend_dst != d->blend_dst)
+        glBlendFunc(d->blend_src, d->blend_dst);
+    if (all || a->cull_face != d->cull_face)
+        glCullFace(d->cull_face);
+    if (all || a->line_width != d->line_width)
+        glLineWidth(d->line_width);
+    if (d->texture == OVERLAY || all || a->texture != d->texture)
+        bind(d->texture);
+    if (all) {
+        static const float identity[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+        glUniformMatrix4fv(uniforms[U_MODELVIEW], 1, 0, identity);
+        glUniform1i(uniforms[U_TEXTURE], 0);
+    }
+    if (all || memcmp(a->projection, d->projection, sizeof d->projection))
+        glUniformMatrix4fv(uniforms[U_PROJECTION], 1, 0, d->projection);
+    if (all || !a->texture != !d->texture)
+        glUniform1f(uniforms[U_TEXTURED], d->texture ? 1.0f : 0.0f);
+    if (all || a->alpha_ref != d->alpha_ref)
+        glUniform1f(uniforms[U_ALPHA_REF], d->alpha_ref);
+    if (all || a->lighting != d->lighting)
+        glUniform1f(uniforms[U_LIGHTING], d->lighting ? 1.0f : 0.0f);
+    if (all || a->shininess != d->shininess)
+        glUniform1f(uniforms[U_SHININESS], d->shininess);
+#define VEC4(u, field) \
+    if (all || memcmp(a->field, d->field, sizeof a->field)) \
+        glUniform4fv(uniforms[u], 1, d->field)
+    VEC4(U_SCENE_AMBIENT, scene_ambient);
+    VEC4(U_LIGHT_POSITION, light_position);
+    VEC4(U_LIGHT_AMBIENT, light_ambient);
+    VEC4(U_LIGHT_DIFFUSE, light_diffuse);
+    VEC4(U_LIGHT_SPECULAR, light_specular);
+    VEC4(U_MATERIAL_AMBIENT, material_ambient);
+    VEC4(U_MATERIAL_DIFFUSE, material_diffuse);
+    VEC4(U_MATERIAL_SPECULAR, material_specular);
+    VEC4(U_MATERIAL_EMISSION, material_emission);
+#undef VEC4
+    *a = *d;
+    applied_valid = true;
 }
 
-void gles_draw(unsigned mode, const gl_vertex_t *v, int n, const gl_draw_t *d)
+/* the frontend may have changed any state since the last frame: the first
+ * draw of each sets them all */
+static void prime(void)
 {
-    if (!ready || n <= 0)
-        return;
     glUseProgram(program);
-    toggle(GL_BLEND, d->blend);
-    toggle(GL_DEPTH_TEST, d->depth);
-    toggle(GL_CULL_FACE, d->cull);
-    glBlendFunc(d->blend_src, d->blend_dst);
-    glCullFace(d->cull_face);
-    glLineWidth(d->line_width);
-    bind(d->texture);
-    glUniformMatrix4fv(uniforms[U_MODELVIEW], 1, 0, d->modelview);
-    glUniformMatrix4fv(uniforms[U_PROJECTION], 1, 0, d->projection);
-    glUniform1i(uniforms[U_TEXTURE], 0);
-    glUniform1f(uniforms[U_TEXTURED], d->texture ? 1.0f : 0.0f);
-    glUniform1f(uniforms[U_ALPHA_REF], d->alpha_ref);
-    glUniform1f(uniforms[U_LIGHTING], d->lighting ? 1.0f : 0.0f);
-    glUniform4fv(uniforms[U_SCENE_AMBIENT], 1, d->scene_ambient);
-    glUniform4fv(uniforms[U_LIGHT_POSITION], 1, d->light_position);
-    glUniform4fv(uniforms[U_LIGHT_AMBIENT], 1, d->light_ambient);
-    glUniform4fv(uniforms[U_LIGHT_DIFFUSE], 1, d->light_diffuse);
-    glUniform4fv(uniforms[U_LIGHT_SPECULAR], 1, d->light_specular);
-    glUniform4fv(uniforms[U_MATERIAL_AMBIENT], 1, d->material_ambient);
-    glUniform4fv(uniforms[U_MATERIAL_DIFFUSE], 1, d->material_diffuse);
-    glUniform4fv(uniforms[U_MATERIAL_SPECULAR], 1, d->material_specular);
-    glUniform4fv(uniforms[U_MATERIAL_EMISSION], 1, d->material_emission);
-    glUniform1f(uniforms[U_SHININESS], d->shininess);
     glBindBuffer(GL_ARRAY_BUFFER, buffer);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)n * (GLsizeiptr)sizeof *v, v, GL_STREAM_DRAW);
     static const GLint sizes[] = { 3, 4, 2, 3 };
     static const size_t offsets[] = {
         offsetof(gl_vertex_t, position), offsetof(gl_vertex_t, color),
         offsetof(gl_vertex_t, texcoord), offsetof(gl_vertex_t, normal),
     };
     for (GLuint a = 0; a < 4; a++) {
-        glVertexAttribPointer(a, sizes[a], GL_FLOAT, 0, sizeof *v, (const void *)offsets[a]);
+        glVertexAttribPointer(a, sizes[a], GL_FLOAT, 0, sizeof(gl_vertex_t), (const void *)offsets[a]);
         glEnableVertexAttribArray(a);
     }
+    applied_valid = false;
+    primed = true;
+}
+
+static void draw_now(unsigned mode, const gl_vertex_t *v, int n, const gl_draw_t *d)
+{
+    if (!primed)
+        prime();
+    apply(d);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)n * (GLsizeiptr)sizeof *v, v, GL_STREAM_DRAW);
     glDrawArrays(mode, 0, n);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    stat_batches++;
+    stat_vertices += n;
+}
+
+static void flush(void)
+{
+    if (pending && batch_count)
+        draw_now(batch_mode, batch, batch_count, &batch_state);
+    pending = false;
+    batch_count = 0;
+}
+
+void gles_clear(unsigned mask, const float color[4])
+{
+    if (!ready)
+        return;
+    flush();
+    glClearColor(color[0], color[1], color[2], color[3]);
+    glClear(mask);
+}
+
+static gl_vertex_t *room(int n)
+{
+    if (batch_count + n > batch_size) {
+        batch_size = 2 * (batch_count + n);
+        batch = realloc(batch, (size_t)batch_size * sizeof *batch);
+    }
+    return batch + batch_count;
+}
+
+/* the vertex in eye space: the position by the modelview, the normal by
+ * its 3x3 (what the vertex shader did) */
+static void put(const gl_vertex_t *v, const float *m)
+{
+    gl_vertex_t *o = &batch[batch_count++];
+    *o = *v;
+    for (int r = 0; r < 3; r++) {
+        o->position[r] = m[r] * v->position[0] + m[4 + r] * v->position[1] + m[8 + r] * v->position[2] + m[12 + r];
+        o->normal[r] = m[r] * v->normal[0] + m[4 + r] * v->normal[1] + m[8 + r] * v->normal[2];
+    }
+}
+
+void gles_draw(unsigned mode, const gl_vertex_t *v, int n, const gl_draw_t *d)
+{
+    if (!ready || n <= 0)
+        return;
+    stat_draws++;
+    bool fan = mode == GL_TRIANGLE_FAN, strip = mode == GL_TRIANGLE_STRIP;
+    unsigned kind = fan || strip || mode == GL_TRIANGLES ? GL_TRIANGLES : mode == GL_LINES ? GL_LINES : 0;
+    gl_draw_t key = *d;
+    memset(key.modelview, 0, sizeof key.modelview);
+    if (!kind) {
+        flush();
+        batch_count = 0;
+        room(n);
+        for (int i = 0; i < n; i++)
+            put(&v[i], d->modelview);
+        draw_now(mode, batch, batch_count, &key);
+        batch_count = 0;
+        return;
+    }
+    if (pending && (batch_mode != kind || memcmp(&key, &batch_state, sizeof key)))
+        flush();
+    if (!pending) {
+        batch_state = key;
+        batch_mode = kind;
+        pending = true;
+    }
+    if (kind == GL_LINES || (!fan && !strip)) {
+        room(n);
+        for (int i = 0; i < n; i++)
+            put(&v[i], d->modelview);
+        return;
+    }
+    room(3 * (n - 2));
+    for (int i = 0; i + 2 < n; i++) {
+        bool odd = strip && (i & 1);
+        put(&v[fan ? 0 : odd ? i + 1 : i], d->modelview);
+        put(&v[fan ? i + 1 : odd ? i : i + 1], d->modelview);
+        put(&v[i + 2], d->modelview);
+    }
+}
+
+/* the frame's last draws, and the buffer left as the frontend had it */
+static void finish(void)
+{
+    flush();
+    if (primed)
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+    primed = false;
+    if (getenv("GAMBA_GL_STATS") && ++stat_frames == 300) {
+        gamba_log("opengl: per frame %d draws, %d batches, %d vertices\n", stat_draws / 300, stat_batches / 300,
+                  stat_vertices / 300);
+        stat_draws = stat_batches = stat_vertices = stat_frames = 0;
+    }
 }
