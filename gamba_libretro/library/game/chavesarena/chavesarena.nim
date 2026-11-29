@@ -19,7 +19,6 @@ var
   bss: array[0x7a6000 - 0x4bf000, byte]
   interval: cint = 25
   clock: uint32
-map(0x4bf000, addr bss, bss.len)
 
 proc chavesarena_vcl() {.importc, cdecl.}
 proc randomize_seed(): uint32 {.importc, cdecl.}
@@ -38,6 +37,7 @@ proc evento(fn: proc () {.cdecl.}, d, c: uint32, pilha: varargs[uint32]) =
   discard call(fn)
 
 proc chavesarena_create() {.exportc, cdecl.} =
+  map(0x4bf000, addr bss, bss.len)
   zeroMem(addr bss, bss.len)
   copySections()
   interval = 25

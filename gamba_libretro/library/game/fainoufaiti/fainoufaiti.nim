@@ -14,7 +14,6 @@ const
   key = 0x10f800'u32        ## FormKeyDown's Key
 
 var bss: array[0x5000, byte]
-map(0x46b000, addr bss, bss.len)
 
 proc fainoufaiti_vcl() {.importc, cdecl.}
 proc vcl_timer(interval: var cint): bool {.importc, cdecl.}
@@ -39,6 +38,7 @@ proc tecla(k: uint32) =
   evento(FormKeyDown, form, key, 0)
 
 proc fainoufaiti_create() {.exportc, cdecl.} =
+  map(0x46b000, addr bss, bss.len)
   zeroMem(addr bss, bss.len)
   copySections()
   interval = 51

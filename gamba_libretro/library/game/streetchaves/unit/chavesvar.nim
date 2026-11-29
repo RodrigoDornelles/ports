@@ -14,8 +14,10 @@ var
   chavesVar* {.align(16).}: array[Size, uint8]
   outrasUnits* {.align(16).}: array[0x4b5900 - 0x4b58b4, uint8]  ## the other units' variables, after these
 
-map(Base, addr chavesVar, Size)
-map(0x4b58b4, addr outrasUnits, outrasUnits.len)
+## the variables, in the machine's memory: when the game loads, as the games share one program
+proc mapear*() =
+  map(Base, addr chavesVar, Size)
+  map(0x4b58b4, addr outrasUnits, outrasUnits.len)
 
 template at*(T: typedesc, address: int): untyped =
   cast[ptr T](addr chavesVar[address - Base])[]

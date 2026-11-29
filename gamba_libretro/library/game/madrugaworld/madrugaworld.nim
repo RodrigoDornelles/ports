@@ -13,7 +13,6 @@ const
   key = 0x10f800'u32    ## FormKeyDown's Key
 
 var bss: array[0xe000, byte]
-map(0x46c000, addr bss, bss.len)
 
 proc madrugaworld_vcl() {.importc, cdecl.}
 proc vcl_timer(interval: var cint): bool {.importc, cdecl.}
@@ -35,6 +34,7 @@ proc evento(fn: proc () {.cdecl.}, d, c: uint32, pilha: varargs[uint32]) =
   discard call(fn)
 
 proc madrugaworld_create() {.exportc, cdecl.} =
+  map(0x46c000, addr bss, bss.len)
   zeroMem(addr bss, bss.len)
   interval = 80
   madrugaworld_vcl()

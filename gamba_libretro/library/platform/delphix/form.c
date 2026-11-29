@@ -4,8 +4,13 @@
 #include "gamba/delphix.h"
 #include "gamba/state.h"
 
+/* an item of a list of pictures: what the game made of it since it loaded, or
+ * as it loaded (the exe's, made by FormCreate: the same in every session of
+ * the game) kept in base once it is made something else, for a state of
+ * another moment to put it back */
 typedef struct {
-    surface_t surface;
+    surface_t surface, base;
+    bool dirty;
 } picture_t;
 
 typedef struct {
@@ -19,7 +24,7 @@ static struct {
     image_t image[DX_FORM_IMAGES];
     struct {
         picture_t *item;
-        int count;
+        int count, base_count; /* the items there were when the game had loaded */
     } list[DX_IMAGE_LISTS];
     struct {
         sound_t *item;
@@ -103,8 +108,10 @@ void form_destroy(void)
         free(form.memo[m].line);
     }
     for (int l = 0; l < DX_IMAGE_LISTS; l++) {
-        for (int i = 0; i < form.list[l].count; i++)
+        for (int i = 0; i < form.list[l].count; i++) {
             surface_free(&form.list[l].item[i].surface);
+            surface_free(&form.list[l].item[i].base);
+        }
         free(form.list[l].item);
     }
     for (int l = 0; l < DX_WAVE_LISTS; l++) {
@@ -155,6 +162,20 @@ void form_image_resize(int image, int w, int h)
     image_resize(&form.image[image], w, h);
 }
 
+/* an item's surface to make over: what it is, if as it loaded, goes to base */
+static surface_t *edit(int list, int index)
+{
+    picture_t *p = &form.list[list].item[index];
+    if (!p->dirty && index < form.list[list].base_count) {
+        p->base = p->surface;
+        memset(&p->surface, 0, sizeof p->surface);
+    } else {
+        surface_free(&p->surface);
+    }
+    p->dirty = true;
+    return &p->surface;
+}
+
 int dx_images_add(int list)
 {
     int n = form.list[list].count + 1;
@@ -174,9 +195,7 @@ void dx_images_assign(int list, int index, int image, bool transparent, uint32_t
 {
     if (index < 0 || index >= form.list[list].count)
         return;
-    surface_t *s = &form.list[list].item[index].surface;
-    surface_free(s);
-    surface_from_image(s, &form.image[image], transparent, color);
+    surface_from_image(edit(list, index), &form.image[image], transparent, color);
 }
 
 const surface_t *dx_images_get(int list, int index)
@@ -348,9 +367,7 @@ bool dx_images_load(int list, int index, const char *name, bool transparent, uin
         gamba_log("cannot load the picture %s\n", name);
         return false;
     }
-    surface_t *s = &form.list[list].item[index].surface;
-    surface_free(s);
-    surface_from_image(s, &img, transparent, color);
+    surface_from_image(edit(list, index), &img, transparent, color);
     image_free(&img);
     return true;
 }
@@ -391,31 +408,80 @@ static void surface_state(state_t *s, surface_t *sf)
         state_bytes(s, sf->px, (size_t)sf->w * (size_t)sf->h * sizeof *sf->px);
 }
 
-/* the pad, the pictures the games load into their lists, the waves they
- * load from files; the screen is drawn again every frame, the form's TImages
- * are read to make the items, and the DFM's pictures and waves are the exe's */
+static void hash_bytes(uint64_t *h, const void *data, size_t n)
+{
+    const uint8_t *p = data;
+    for (size_t i = 0; i < n; i++)
+        *h = (*h ^ p[i]) * 1099511628211ull;
+}
+
+static uint64_t baseline;
+
+/* the game has loaded: its lists as they are are what every session of it
+ * starts from, which a state need not say (the hash says it is the same) */
+void form_baseline(void)
+{
+    baseline = 1469598103934665603ull;
+    for (int l = 0; l < DX_IMAGE_LISTS; l++) {
+        form.list[l].base_count = form.list[l].count;
+        hash_bytes(&baseline, &form.list[l].count, sizeof(int));
+        for (int i = 0; i < form.list[l].count; i++) {
+            picture_t *p = &form.list[l].item[i];
+            surface_free(&p->base);
+            p->dirty = false;
+            hash_bytes(&baseline, &p->surface.w, 2 * sizeof(int));
+            if (p->surface.px)
+                hash_bytes(&baseline, p->surface.px, (size_t)p->surface.w * (size_t)p->surface.h * 2);
+        }
+    }
+}
+
+/* the pad, the pictures the games load into their lists (those made over
+ * since the game loaded: the rest is the exe's), the waves they load from
+ * files; the screen is drawn again every frame, the form's TImages are read
+ * to make the items, and the DFM's pictures and waves are the exe's */
 void form_state(state_t *s)
 {
     STATE(s, form.pad);
     STATE(s, form.input);
     STATE(s, form.states);
-    for (int l = 0; l < DX_IMAGE_LISTS; l++) {
-        int n = form.list[l].count;
+    uint64_t same = baseline;
+    STATE(s, same);
+    if (same != baseline)
+        s->ok = false;
+    for (int l = 0; s->ok && l < DX_IMAGE_LISTS; l++) {
+        int n = form.list[l].count, base = form.list[l].base_count;
         STATE(s, n);
+        STATE(s, base);
         if (!s->saving && s->ok) {
-            if (n < 0 || n > 1 << 16) {
+            if (n < base || base != form.list[l].base_count || n > 1 << 16) {
                 s->ok = false;
                 return;
             }
-            for (int i = n; i < form.list[l].count; i++)
+            for (int i = n; i < form.list[l].count; i++) {
                 surface_free(&form.list[l].item[i].surface);
+                surface_free(&form.list[l].item[i].base);
+            }
             form.list[l].item = realloc(form.list[l].item, (size_t)(n ? n : 1) * sizeof(picture_t));
             for (int i = form.list[l].count; i < n; i++)
                 memset(&form.list[l].item[i], 0, sizeof(picture_t));
             form.list[l].count = n;
         }
-        for (int i = 0; s->ok && i < n; i++)
-            surface_state(s, &form.list[l].item[i].surface);
+        for (int i = 0; s->ok && i < n; i++) {
+            picture_t *p = &form.list[l].item[i];
+            bool made = p->dirty || i >= base;
+            STATE(s, made);
+            if (made) {
+                if (!s->saving && i < base)
+                    edit(l, i);
+                surface_state(s, &p->surface);
+            } else if (!s->saving && p->dirty) {
+                surface_free(&p->surface);
+                p->surface = p->base;
+                memset(&p->base, 0, sizeof p->base);
+                p->dirty = false;
+            }
+        }
     }
     for (int l = 0; l < DX_WAVE_LISTS; l++) {
         int n = form.waves[l].count;

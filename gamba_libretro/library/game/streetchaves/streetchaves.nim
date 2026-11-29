@@ -6,6 +6,7 @@ import unit/[chavestexto, chavesvar, chavescentrox], event/[dxtimer1timer, formk
 export pascal, delphix, chavestexto, chavesvar, chavescentrox, dxtimer1timer, formkeydown, lifted
 
 proc streetchaves_create() {.exportc, cdecl.} =
+  mapear()
   FormCreate()
   criar()
 

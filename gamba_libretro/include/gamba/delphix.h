@@ -98,6 +98,8 @@ void dx_input_player(unsigned player, uint32_t states);
 void dx_input_update(void);
 uint32_t dx_input_states(int device);
 void form_destroy(void);
+/* the game has loaded: its lists are what a state is told from */
+void form_baseline(void);
 /* delphix.nim's variables, in a game's state (gamba/state.h) */
 void delphix_state(void *s);
 image_t *form_image(int image);

@@ -44,6 +44,13 @@ void x86_map(uint32_t base, void *mem, uint32_t size)
     map(base, mem, size, true);
 }
 
+/* the games share one program: each maps what it has when it loads */
+void x86_unmap_all(void)
+{
+    for (int i = 2; i < X86_REGIONS; i++)
+        x86_regions[i] = (x86_region_t){ 0 };
+}
+
 void x86_map_rom(uint32_t base, void *mem, uint32_t size)
 {
     map(base, mem, size, false);

@@ -183,6 +183,7 @@ void retro_unload_game(void)
 
 bool retro_load_game(const struct retro_game_info *info)
 {
+    x86_unmap_all();
     enum retro_pixel_format format = RETRO_PIXEL_FORMAT_RGB565;
     if (!info || !info->path || !environ_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format))
         return false;
@@ -204,6 +205,7 @@ bool retro_load_game(const struct retro_game_info *info)
         gamba_log("%s: %s did not load\n", vfs_exe(), game->name);
     else {
         gamba_log("%s: %s\n", vfs_exe(), game->name);
+        form_baseline();
         interval = game->interval;
         if (game->configure)
             game->configure();
