@@ -48,8 +48,10 @@ static bool load(const uint8_t *exe, size_t size)
     form_layout_t layout = chavesarena_form;
     const char *v = gamba_option("gamba-resolution");
     if (!v || sscanf(v, "%dx%d", &layout.width, &layout.height) != 2 || layout.width <= 0 || layout.height <= 0)
-        layout.width = layout.height = 640; /* original: the first of its squares */
+        layout.width = 640, layout.height = 480; /* original: 4:3, the square's HUD and floor not spread over a tall frame */
     opengl_aspect((float)layout.width / (float)layout.height);
+    opengl_zoom(1.2f, 0.2f);
+    opengl_overlay_base(chavesarena_form.width);
     if (!form_create(exe, size, &layout))
         gamba_log("no form in the exe\n");
     chavesarena_create();

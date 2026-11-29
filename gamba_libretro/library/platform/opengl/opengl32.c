@@ -194,12 +194,22 @@ void opengl_aspect(float a)
     aspect = a > 0 ? a : 1;
 }
 
+static float zoom = 1, lift;
+
+void opengl_zoom(float factor, float up)
+{
+    zoom = factor;
+    lift = up;
+}
+
 static void state(gl_draw_t *d)
 {
     memcpy(d->modelview, gl.stack[0][gl.depth[0]], sizeof d->modelview);
     memcpy(d->projection, gl.stack[1][gl.depth[1]], sizeof d->projection);
     for (int col = 0; col < 4; col++)
-        d->projection[col * 4] /= aspect;
+        d->projection[col * 4] *= zoom / aspect;
+    for (int col = 0; col < 4; col++)
+        d->projection[col * 4 + 1] = zoom * d->projection[col * 4 + 1] + lift * d->projection[col * 4 + 3];
     d->texture = gl.texture ? gl.bound : 0;
     d->blend = gl.blend;
     d->depth = gl.depth_test;

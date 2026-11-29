@@ -11,7 +11,7 @@ enum { MEMO_TEXTO, MEMO_NOMES, MEMO_CONFIGURACOES, MEMO_CENARIOS };
 
 const form_layout_t chavesarena_form = {
     .width = 640,
-    .height = 640,
+    .height = 480,
     .images = { "ImagemProcessando" },
     .waves = { [WAVES_SONS] = "DXWaveListSons", [WAVES_MUSICAS] = "DXWaveListMusicas" },
     .memos = { "MemoTexto", "MemoNomes", "MemoConfiguracoes", "MemoCenarios" },

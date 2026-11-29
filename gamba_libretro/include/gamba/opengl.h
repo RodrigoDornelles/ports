@@ -45,6 +45,14 @@ bool opengl_call(uint32_t target);
  * as much more around as the frame has more, the height kept (hor+) */
 void opengl_aspect(float width_over_height);
 
+/* the picture magnified about its centre (less above, below and aside),
+ * then moved up by that much of the frame's half height */
+void opengl_zoom(float factor, float up);
+
+/* the width the game's GDI drawing (its HUD, fixed pixels from the left)
+ * was made for: the canvas put over centred as that wide in a wider frame */
+void opengl_overlay_base(int width);
+
 /* a call to the Delphi units around OpenGL the games used (texture.c:
  * GLTexture's LoadTexture) */
 bool opengl_unit(uint32_t target);

@@ -109,7 +109,12 @@ static struct retro_hw_render_callback hw;
 static const char *vertex_src, *fragment_src;
 static bool ready, swapped;
 static GLuint program, buffer, overlay;
-static int overlay_w, overlay_h;
+static int overlay_w, overlay_h, overlay_base;
+
+void opengl_overlay_base(int width)
+{
+    overlay_base = width;
+}
 static uint8_t *overlay_rgba;
 #define OVERLAY 0xffffffffu
 static GLint uniforms[UNIFORMS];
@@ -249,11 +254,17 @@ static void put_overlay(const surface_t *s)
     }
     if (!any)
         return;
-    static const gl_vertex_t corners[4] = {
-        { { -1, -1, 0 }, { 1, 1, 1, 1 }, { 0, 1 }, { 0, 0, 1 } },
-        { { 1, -1, 0 }, { 1, 1, 1, 1 }, { 1, 1 }, { 0, 0, 1 } },
-        { { -1, 1, 0 }, { 1, 1, 1, 1 }, { 0, 0 }, { 0, 0, 1 } },
-        { { 1, 1, 0 }, { 1, 1, 1, 1 }, { 1, 0 }, { 0, 0, 1 } },
+    float l = -1, r = 1;
+    if (overlay_base > 0 && overlay_base < s->w) {
+        float t = 1 - (float)overlay_base / (float)s->w;
+        l += t;
+        r += t;
+    }
+    const gl_vertex_t corners[4] = {
+        { { l, -1, 0 }, { 1, 1, 1, 1 }, { 0, 1 }, { 0, 0, 1 } },
+        { { r, -1, 0 }, { 1, 1, 1, 1 }, { 1, 1 }, { 0, 0, 1 } },
+        { { l, 1, 0 }, { 1, 1, 1, 1 }, { 0, 0 }, { 0, 0, 1 } },
+        { { r, 1, 0 }, { 1, 1, 1, 1 }, { 1, 0 }, { 0, 0, 1 } },
     };
     gl_draw_t d;
     memset(&d, 0, sizeof d);
