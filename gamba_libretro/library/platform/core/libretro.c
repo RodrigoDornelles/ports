@@ -276,7 +276,7 @@ bool retro_load_game_special(unsigned type, const struct retro_game_info *info, 
  * resume and for a netplay peer to be given: what the machine, the VCL, the
  * form, the mixer and the game keep, packed (gamba/state.h) */
 #define STATE_MAGIC 0x41424d47u /* GMBA */
-#define STATE_VERSION 1u
+#define STATE_VERSION 2u
 
 typedef struct {
     uint32_t magic, version, game, size, packed;
@@ -287,12 +287,13 @@ static bool run_state(state_t *s)
     STATE(s, held);
     STATE(s, interval);
     STATE(s, audio_rest);
+    /* the game's first: what it makes again (pictures from files) the rest then overwrites */
+    game->state(s);
     x86_state(s);
     vcl_state(s);
     form_state(s);
     sound_state(s);
     media_state(s);
-    game->state(s);
     return s->ok;
 }
 

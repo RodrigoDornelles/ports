@@ -49,6 +49,30 @@ proc streetchaves_start(p: cint, keys: ptr UncheckedArray[uint16]): cint {.expor
   keys[result] = uint16(if p == 1: '1' else: '2')
   inc result
 
-## what the game keeps in Nim: the language its texts are read in
+proc state_saving(s: pointer): bool {.importc, cdecl.}
+
+## a string of the state: its length, then its characters
+proc state(s: pointer, v: var string) =
+  var n = uint32(v.len)
+  state(s, n)
+  if n > 1024: n = 0
+  if not state_saving(s): v = newString(int(n))
+  if n > 0: stateRaw(s, addr v[0], int(n))
+
+## what the game keeps in Nim: the fighters and the stage it loaded, which are
+## loaded again if this session has others (the sprites come from their files, so
+## the state need not hold them), and the language its texts are read in
 proc streetchaves_state(s: pointer) {.exportc, cdecl.} =
+  var lutadores = lutadorCarregado
+  var cenario = cenarioCarregado
+  for p in 1 .. 2:
+    state(s, lutadores[p].nome)
+    state(s, lutadores[p].personagem)
+  state(s, cenario)
+  if not state_saving(s):
+    for p in 1 .. 2:
+      if lutadores[p].nome != "" and lutadores[p] != lutadorCarregado[p]:
+        carregarlutador(lutadores[p].nome, lutadores[p].personagem, Byte(p))
+    if cenario != "" and cenario != cenarioCarregado:
+      carregarcenario(cenario)
   state(s, idiomaCarregado)

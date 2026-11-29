@@ -33,6 +33,9 @@ static bool load(const uint8_t *exe, size_t size)
         gamba_log("no form in the exe\n");
     config_open(gamba_save_dir());
     streetchaves_create();
+    form_derive(LIST_LUTADOR);
+    form_derive(LIST_LUTADOR_INVERT);
+    form_derive(LIST_CENARIO);
     return true;
 }
 

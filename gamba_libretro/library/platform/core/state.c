@@ -3,6 +3,11 @@
 
 #include "gamba/state.h"
 
+bool state_saving(const state_t *s)
+{
+    return s->saving;
+}
+
 void state_bytes(state_t *s, void *data, size_t n)
 {
     if (!s->ok)

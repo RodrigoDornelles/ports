@@ -16,6 +16,7 @@ typedef struct {
 } state_t;
 
 void state_bytes(state_t *s, void *data, size_t n);
+bool state_saving(const state_t *s);
 
 #define STATE(s, v) state_bytes((s), &(v), sizeof(v))
 

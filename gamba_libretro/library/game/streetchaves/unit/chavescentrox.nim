@@ -15,6 +15,9 @@ template chao*: untyped = at(SmallInt, 0x4b4498)  ## the floor's y, 300
 var
   MemoConfigSalvo*: seq[string]
   versao*: string
+  ## what the loaders were last asked, which a state says instead of the pictures
+  lutadorCarregado*: array[1 .. 2, tuple[nome: string, personagem: Byte]]
+  cenarioCarregado*: string
 
 ## FillRect with the brush's color, right and bottom out
 proc barra*(x1, y1, x2, y2: Integer, cor: TColor) =
@@ -163,6 +166,7 @@ proc copiabmp*(indice, x1, y1, x2, y2: Integer) =
 ## at its last dark column. Player 1's frames go from item 1, player 2's 51
 proc carregarlutador*(nome: string, personagem: Byte, p: Byte) =
   if FileSearch(nome, ".") != "":
+    lutadorCarregado[int(p)] = (nome, personagem)
     ImageLutador.LoadFromFile(nome)
     var base: Byte
     if p == 1: base := 0
@@ -207,6 +211,7 @@ proc carregarlutador*(nome: string, personagem: Byte, p: Byte) =
 proc carregarcenario*(nome: string) =
   TimerEnabled = false
   if FileSearch(nome, ".") != "":
+    cenarioCarregado = nome
     DXImageListCenario.LoadFromFile(0, nome, false, branco)
   at(Byte, 0x4b57d8 + 0x18) := 0
   if cenario == 2:

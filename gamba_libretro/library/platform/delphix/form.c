@@ -25,6 +25,7 @@ static struct {
     struct {
         picture_t *item;
         int count, base_count; /* the items there were when the game had loaded */
+        bool derived;          /* made again by the game's own state, from files by name */
     } list[DX_IMAGE_LISTS];
     struct {
         sound_t *item;
@@ -450,6 +451,8 @@ void form_state(state_t *s)
     if (same != baseline)
         s->ok = false;
     for (int l = 0; s->ok && l < DX_IMAGE_LISTS; l++) {
+        if (form.list[l].derived)
+            continue;
         int n = form.list[l].count, base = form.list[l].base_count;
         STATE(s, n);
         STATE(s, base);
@@ -513,3 +516,11 @@ void form_state(state_t *s)
         }
     }
 }
+
+/* a list whose items the game makes again when its state is loaded (its
+ * pictures come from files by name, which its own state says): not in the form's */
+void form_derive(int list)
+{
+    form.list[list].derived = true;
+}
+
