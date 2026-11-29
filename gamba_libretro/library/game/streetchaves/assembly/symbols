@@ -42,3 +42,10 @@
 417c8c VCL_FontSize
 418560 VCL_Ellipse
 41887c VCL_TextWidth
+446c98 VCL_TimerEnabled
+425b20 VCL_SetLeft
+425b40 VCL_SetTop
+45dfdc VCL_DXDrawDisplay
+45dfc4 VCL_DXDrawDisplay
+461004 VCL_DXDrawDisplay
+460844 VCL_DXDrawInitialize

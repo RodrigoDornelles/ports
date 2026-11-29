@@ -1,6 +1,6 @@
-## The fight, lifted from the exe (game/streetchaves/assembly/dump.tar.xz, scripts/lift.nim): tela 7
-## of DXTimer1Timer and the methods it calls, run on the form vcl.c lays out,
-## with the methods already ported taking their calls back.
+## The screens, lifted from the exe (game/streetchaves/assembly/dump.tar.xz, scripts/lift.nim): the
+## screens of DXTimer1Timer (tela 0 to 12) and the methods they call, run on the form vcl.c lays
+## out, with the methods already ported taking their calls back.
 
 import ../../../platform/emu/[pascal, x86], ../../../platform/delphix/delphix
 import ../unit/[chavesvar, chavescentrox], x86sc
@@ -27,6 +27,26 @@ proc hookTexto() {.cdecl.} =
 proc hookZerardados() {.cdecl.} =
   zerardados(Byte(edx[] and 0xff))
 
+proc hookCarregarlutador() {.cdecl.} =
+  carregarlutador(str(edx[]), Byte(ecx[] and 0xff), Byte(arg(0) and 0xff))
+  drop(4)
+
+proc hookCarregarcenario() {.cdecl.} =
+  carregarcenario(str(edx[]))
+
+proc hookCarregarmusica() {.cdecl.} =
+  carregarmusica(Byte(edx[] and 0xff))
+
+proc hookCriaadversario() {.cdecl.} =
+  criaadversario(Byte(edx[] and 0xff), Byte(ecx[] and 0xff))
+
+proc hookCriarecorde() {.cdecl.} =
+  criarecorde(Byte(edx[] and 0xff), str(ecx[]), Byte(arg(1) and 0xff), Integer(cast[int32](arg(0))))
+  drop(8)
+
+proc hookOrdenarecordista() {.cdecl.} =
+  ordenarecordista()
+
 const
   form = 0x50000000'u32
   frame = 0x10f000'u32  ## DXTimer1Timer's ebp; its locals down to ebp-520h
@@ -40,6 +60,12 @@ proc criar*() =
   hook(0x48e570, hookBarraredonda)
   hook(0x48e720, hookTexto)
   hook(0x49a218, hookZerardados)
+  hook(0x48ea84, hookCarregarlutador)
+  hook(0x4908a8, hookCarregarcenario)
+  hook(0x491820, hookCarregarmusica)
+  hook(0x499ea4, hookCriaadversario)
+  hook(0x4914bc, hookCriarecorde)
+  hook(0x491550, hookOrdenarecordista)
   x86sc_lifted()
 
 ## a path of the lifted code not done yet: back to the opening, records and
@@ -53,20 +79,25 @@ proc falhou() =
   jogador[2].jogando := 0
 
 ## the frame's start for the lifted code: the strings of the last gone, the
-## language and input of this one
+## language and input of this one, DXTimer1Timer's locals zeroed as its
+## prologue left them
 proc quadro*() =
   x86_heap_reset()
   vcl_language(cint(linguagem))
   vcl_input()
-
-## tela 7 as DXTimer1Timer had it: its locals zeroed as its prologue left them
-proc tela7*() =
-  quadro()
   ebp[] = frame
   esp[] = frame - 0x520
   esi[] = form
   for a in countup(esp[], frame - 4, 4): wr32(a, 0)
-  if not call(x86sc.tela7): falhou()
+
+## the screen n of DXTimer1Timer, if tela is n: it sets tela for the next
+## one, which may run in the same frame
+proc levantada*(n: int) =
+  const telas = [x86sc.tela0, x86sc.tela1, x86sc.tela2, x86sc.tela3, x86sc.tela4, x86sc.tela5, x86sc.tela6,
+    x86sc.tela7, x86sc.tela8, x86sc.tela9, x86sc.tela10, x86sc.tela11, x86sc.tela12]
+  esp[] = frame - 0x520
+  esi[] = form
+  if not call(telas[n]): falhou()
 
 ## a lifted routine called from Nim as DXTimer1Timer called it: eax, edx and
 ## ecx, then the stack's arguments pushed in order, then a return address

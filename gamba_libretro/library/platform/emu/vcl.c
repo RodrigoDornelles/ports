@@ -393,6 +393,7 @@ bool vcl_call(uint32_t target)
         canvases[c].pen_y = y1;
         return true;
     }
+    case VCL_DXDrawDisplay: /* its width, height, bit count: the frontend's */
     case VCL_DXDrawOptions: /* the display it sets is the frontend's */
     case VCL_DXDrawInitialize:
         return true;

@@ -1,12 +1,14 @@
 ## dump: the game's x86 code, function by function, for lift.nim to turn into
 ## C at build time, so building needs no Chaves.exe.
 ##
-## usage: dump <Chaves.exe> <dump.tar.xz> <first>-<end>[=name] ...
+## usage: dump <Chaves.exe> <dump.tar.xz> [~]<first>-<end>[=name] ...
 ##
 ## Every function whose entry lies in a range given (hex addresses), called
 ## from anywhere in the exe, is disassembled by objdump following its jumps,
 ## as Delphi leaves strings and constants between functions; a name given
-## to a range's first address names that function. <name>.s, in the archive
+## to a range's first address names that function. A range given with a
+## ~ is a fragment (a screen of DXTimer1Timer): the code flows only in
+## it, whatever the ranges next to it, and what leaves it is an exit. <name>.s, in the archive
 ## (GNU tar and xz, owners, dates and order fixed and xz on one thread, so the
 ## same code packs into the same bytes), gets:
 ##   ; entry <hex>
@@ -120,11 +122,13 @@ proc main() =
   let dir = createTempDir("gamba", "dump")
   var ranges: seq[(uint32, uint32)]
   var names: Table[uint32, string]
+  var parts: Table[uint32, uint32]  # a ~fragment's first address and its end
   for a in args[2 .. ^1]:
     let named = a.split("=", 1)
-    let r = named[0].split("-")
+    let r = named[0].strip(chars = {'~'}, trailing = false).split("-")
     let first = parseHexInt(r[0]).uint32
     ranges.add (first, parseHexInt(r[1]).uint32)
+    if named[0].startsWith("~"): parts[first] = parseHexInt(r[1]).uint32
     if named.len == 2: names[first] = named[1]
   proc inside(va: uint32): bool = ranges.anyIt(va >= it[0] and va < it[1])
 
@@ -158,6 +162,9 @@ proc main() =
     var exits = initOrderedSet[uint32]()
     var cases: OrderedTable[uint32, seq[uint32]]
     var used = initOrderedSet[uint32]()
+    # where the code flows: the ranges given, or for a ~fragment its own
+    proc flows(va: uint32): bool =
+      if entry in parts: va >= entry and va < parts[entry] else: inside(va)
     while reach.len > 0 or pushed.len > 0:
       if reach.len == 0:
         for p in pushed:
@@ -180,7 +187,7 @@ proc main() =
         used.incl uint32(t)
       if m == "call":
         if t >= 0 and inside(uint32(t)) and uint32(t) notin done and uint32(t) notin thunks: queue.add uint32(t)
-        if inside(next): reach.add next else: exits.incl next
+        if flows(next): reach.add next else: exits.incl next
       elif m == "jmp" and t < 0:
         # a case: cmp r, n; ja default; jmp [r*4+table], the n+1 targets inline
         let p = i.text.multiReplace(("DWORD PTR [", ""), ("]", "")).split({' ', '*', '+'})
@@ -192,22 +199,22 @@ proc main() =
         let bytes = exe.bytesAt(table, 4 * n)
         cases[table] = toSeq(0 ..< n).mapIt(u32(bytes, 4 * it))
         for x in cases[table]:
-          if inside(x): reach.add x else: exits.incl x
+          if flows(x): reach.add x else: exits.incl x
       elif m == "jmp" and uint32(t) in thunks:
         discard
       elif m == "jmp":
-        if inside(uint32(t)): reach.add uint32(t) else: exits.incl uint32(t)
+        if flows(uint32(t)): reach.add uint32(t) else: exits.incl uint32(t)
       elif m == "ret":
         discard
       elif isJump(m):
-        if inside(uint32(t)): reach.add uint32(t) else: exits.incl uint32(t)
-        if inside(next): reach.add next else: exits.incl next
+        if flows(uint32(t)): reach.add uint32(t) else: exits.incl uint32(t)
+        if flows(next): reach.add next else: exits.incl next
       else:
         # push of a label: Delphi's finally returns there with ret
         if m == "push" and t >= int64(entry) and t < int64(entry) + 0x20000 and t < int64(c.va + c.size) and
             u32(exe.bytesAt(uint32(t) - 8, 4) & "\0\0\0\0", 0) != 0xFFFF_FFFF'u32:
           pushed.incl uint32(t)
-        if inside(next): reach.add next else: exits.incl next
+        if flows(next): reach.add next else: exits.incl next
     var insns = toSeq(seen).sorted.mapIt(known[it])
     var lines = @[&"; entry {entry:x}"]
     for x in exits: lines.add &"; exit {x:x}"

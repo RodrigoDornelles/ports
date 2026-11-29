@@ -5,9 +5,9 @@
  *
  * Two players, a pad each, the arrows and four buttons: B light punch, A
  * light kick, X strong punch, Y strong kick; out of the fight A or B
- * confirm and X or Y go back (streetchaves_v1_back). SELECT puts a coin in
+ * confirm and X or Y go back (streetchaves_back). SELECT puts a coin in
  * and START starts its player, which needs one; with gamba-arcade disabled
- * START puts it in (streetchaves_v1_start) and starts where a player may
+ * START puts it in (streetchaves_start) and starts where a player may
  * enter. */
 
 static bool arcade;
@@ -19,7 +19,7 @@ static void configure(void)
 {
     static const int nivel[6] = { 0, 1, 2, 4, 6, 8 };
     if (gamba_level())
-        streetchaves_v1_nivel(nivel[gamba_level()]);
+        streetchaves_nivel(nivel[gamba_level()]);
     arcade = gamba_arcade();
 }
 
@@ -30,7 +30,7 @@ static bool load(const uint8_t *exe, size_t size)
     if (!form_create(exe, size, &streetchaves_form))
         gamba_log("no form in the exe\n");
     config_open(gamba_save_dir());
-    streetchaves_v1_create();
+    streetchaves_create();
     return true;
 }
 
@@ -52,21 +52,21 @@ static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_P
 {
     uint16_t keys[GAMBA_KEYS];
     int count = 0;
-    bool menu = streetchaves_v1_tela() != 7;
+    bool menu = streetchaves_tela() != 7;
     for (unsigned p = 0; p < 2; p++) {
         dx_input_player(p, states(held[p], menu));
         if (GAMBA_PRESSED(pressed[p], START)) {
             if (arcade)
                 keys[count++] = (uint16_t)('1' + p);
             else
-                count += streetchaves_v1_start((int)p + 1, keys + count);
+                count += streetchaves_start((int)p + 1, keys + count);
         }
         if (arcade && GAMBA_PRESSED(pressed[p], SELECT))
             keys[count++] = '5';
-        if (menu && (GAMBA_PRESSED(pressed[p], X) || GAMBA_PRESSED(pressed[p], Y)) && streetchaves_v1_back())
-            keys[count++] = (uint16_t)streetchaves_v1_back();
+        if (menu && (GAMBA_PRESSED(pressed[p], X) || GAMBA_PRESSED(pressed[p], Y)) && streetchaves_back())
+            keys[count++] = (uint16_t)streetchaves_back();
     }
-    return streetchaves_v1_frame(keys, count);
+    return streetchaves_frame(keys, count);
 }
 
 const gamba_game_t streetchaves_game = {

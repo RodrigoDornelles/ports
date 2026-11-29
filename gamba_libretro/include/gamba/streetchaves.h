@@ -23,12 +23,10 @@ void texts_free(void);
 size_t texts_count(int language, int memo);
 const char *texts_line(int language, int memo, size_t index);
 
-/* library/gamba.nim */
-const char *gamba_game_name(int version);
-const char *streetchaves_v1_line(int idioma, int memo, int index);
-void streetchaves_v1_create(void);
-void streetchaves_v1_nivel(int nivel);
-int streetchaves_v1_frame(const uint16_t *keys, int count);
-int streetchaves_v1_start(int player, uint16_t *keys);
-int streetchaves_v1_tela(void);
-int streetchaves_v1_back(void);
+/* library/game/streetchaves/streetchaves.nim */
+void streetchaves_create(void);
+void streetchaves_nivel(int nivel);
+int streetchaves_frame(const uint16_t *keys, int count);
+int streetchaves_start(int player, uint16_t *keys);
+int streetchaves_tela(void);
+int streetchaves_back(void);
