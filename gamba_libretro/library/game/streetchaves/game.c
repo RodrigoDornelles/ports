@@ -110,7 +110,7 @@ static uint32_t states(uint16_t b, uint16_t press, unsigned port, bool menu)
     return s;
 }
 
-static int frame(const uint16_t held[2], const uint16_t pressed[2])
+static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_PADS])
 {
     uint16_t keys[8];
     int count = 0;

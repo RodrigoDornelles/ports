@@ -24,7 +24,7 @@ static uint8_t *exe;
 static size_t exe_size;
 static unsigned audio_rest;
 static int interval;
-static uint16_t held[2];
+static uint16_t held[GAMBA_PADS];
 
 void gamba_log(const char *fmt, ...)
 {
@@ -197,8 +197,8 @@ void retro_run(void)
     bool changed = false;
     if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &changed) && changed)
         game->configure();
-    uint16_t pressed[2];
-    for (unsigned p = 0; p < 2; p++) {
+    uint16_t pressed[GAMBA_PADS];
+    for (unsigned p = 0; p < GAMBA_PADS; p++) {
         uint16_t b = pad(p);
         pressed[p] = b & ~held[p];
         held[p] = b;

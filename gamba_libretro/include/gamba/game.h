@@ -8,6 +8,9 @@
 
 #include "gamba/delphix.h"
 
+/* the pads a game reads: Fainou Faiti has three players, the others two */
+#define GAMBA_PADS 3
+
 /* A game the core runs (library/game/<game>/game.c), known by a unit only
  * its exe has (PACKAGEINFO); platform/core/games.c lists them and the
  * frontend (platform/core/libretro.c) asks no more of one than this */
@@ -30,10 +33,10 @@ typedef struct {
     void (*configure)(void);
     /* a frame: each pad's buttons held, and those pressed since the last
      * (RETRO_DEVICE_ID_JOYPAD_* bits); the ms it lasts */
-    int (*frame)(const uint16_t held[2], const uint16_t pressed[2]);
+    int (*frame)(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_PADS]);
 } gamba_game_t;
 
-extern const gamba_game_t streetchaves_game, madrugaworld_game, chavesarena_game, madrugahome_game;
+extern const gamba_game_t streetchaves_game, madrugaworld_game, chavesarena_game, madrugahome_game, fainoufaiti_game;
 
 /* library/gamba.nim, every game's Nim */
 void gamba_NimMain(void);

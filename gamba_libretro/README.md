@@ -1,8 +1,8 @@
 # CyberGamba core for Libretro
 
-> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004), Madruga World (2003), Madruga Goes Home (2004) and Chaves Arena (2006) play; Madruga World without its MIDI music yet, Chaves Arena only with a frontend that gives OpenGL ES 2.0.
+> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004), Madruga World (2003), Madruga Goes Home (2004), Fainou Faiti (2003) and Chaves Arena (2006) play; Madruga World without its MIDI music yet, Chaves Arena only with a frontend that gives OpenGL ES 2.0.
 
-Load the game's exe (`Chaves.exe`, `Madrugaworld.exe`, `MadrugaHome.exe`, `ChavesArena.exe`) from its folder, or a `.zip` or `.rar` (RAR 1.5 to 5, through [dmc_unrar](https://github.com/DrMcCoy/dmc_unrar), GPL-2.0-or-later) holding that folder. The core reads the pictures and waves of the folders and of the exe itself; nothing of the game is in this repository.
+Load the game's exe (`Chaves.exe`, `Madrugaworld.exe`, `MadrugaHome.exe`, `FAINOUF.exe`, `ChavesArena.exe`) from its folder, or a `.zip` or `.rar` (RAR 1.5 to 5, through [dmc_unrar](https://github.com/DrMcCoy/dmc_unrar), GPL-2.0-or-later) holding that folder. The core reads the pictures and waves of the folders and of the exe itself; nothing of the game is in this repository.
 
 ## Layout
 
@@ -67,3 +67,14 @@ dump MadrugaHome.exe library/game/madrugahome/assembly/dump.tar.xz \
 ```
 
 Building with `-DX86_TRACE` makes the lifted code keep where it is, for `x86: ...` failures to say at which original instruction.
+
+Fainou Faiti (`library/game/fainoufaiti/`, lifted as `x86ff_<function>.c`) is every method of its TForm1 dumped, the pictures and waves all in the exe's form, so it needs no file beside it. Three players, as DXInput read them: the first the keyboard's arrows and Z X C, the second the joystick, the third the numpad (5 2 1 3, 7 8 9) which DXInput's keyboard had as its buttons 4 to 10; each RetroPad's B punches, A jumps, X is the special, SELECT puts a coin in and START starts its player (with a coin put in if there is none):
+
+```
+dump FAINOUF.exe library/game/fainoufaiti/assembly/dump.tar.xz \
+  45a38c-45a408=retangulo 45a408-45a484=barra 45a484-45a6b8=texto 45a6b8-45ae08=copiabmp 45ae08-45b100=mover \
+  45b100-45b4bc=barrahp 45b4bc-45c2b0=status 45c2b0-45df48=criaestagio 45df48-45ec20=desenhacenario \
+  45ec20-45f3b4=criainimigo 45f3b4-460620=moveinimigo 460620-460660=correcaoheroi 460660-4606a4=correcaoinimigo \
+  4606a4-4631ec=desenhaobjetos 4631ec-4633f8=criaefeito 4633f8-463430=defineinimigo 463430-46456c=FormCreate \
+  46456c-4647e8=FormKeyDown 4647e8-468ad0=DXTimer1Timer 468ad0-468c18=FormClose
+```

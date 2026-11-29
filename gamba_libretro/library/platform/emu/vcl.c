@@ -45,7 +45,7 @@
 #define ITEM(l, i) (ITEMS + (l) * 0x4000u + (i) * 0x40u)
 #define CLASSES 0x5f000000u
 #define LISTS (DX_IMAGE_LISTS + DX_WAVE_LISTS)
-#define MAX_BITMAPS 64
+#define MAX_BITMAPS 256
 #define DFM_LINES 8
 
 /* the canvases: the screen's, then each TImage's, then each TBitmap's */
@@ -524,6 +524,15 @@ bool vcl_call(uint32_t target)
             form_image_load(k->index, text);
         return true;
     }
+    case RTL_Free: { /* TObject.Free: the objects live as long as the game, but for a bitmap made and freed within
+                        a frame (the last made) */
+        int b = bitmap_of(r[X86_EAX]);
+        if (b >= 0 && b == bitmap_count - 1) {
+            image_free(&bitmaps[b].image);
+            bitmap_count--;
+        }
+        return true;
+    }
     case VCL_BitmapCreate: /* TBitmap.Create */
         if (bitmap_count == MAX_BITMAPS)
             x86_fail("too many bitmaps", target);
@@ -560,7 +569,12 @@ bool vcl_call(uint32_t target)
         return true;
     }
     case VCL_Terminate:
+    case RTL_Halt: /* Escape: Halt, the game's end */
         dx_terminate();
+        return true;
+    case USER_SystemParametersInfo: /* the screen saver and Ctrl+Alt+Del it switched off: nothing here */
+        drop(16);
+        r[X86_EAX] = 1;
         return true;
     case VCL_TimerEnabled:
         timer.enabled = r[X86_EDX] & 0xff;

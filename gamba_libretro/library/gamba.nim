@@ -4,7 +4,7 @@
 
 import std/strutils
 import game/streetchaves/v1, game/madrugaworld/madrugaworld, game/chavesarena/chavesarena,
-  game/madrugahome/madrugahome
+  game/madrugahome/madrugahome, game/fainoufaiti/fainoufaiti
 
 proc gamba_game_name(version: cint): cstring {.exportc, cdecl.} =
   case version

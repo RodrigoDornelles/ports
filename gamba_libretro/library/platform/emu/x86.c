@@ -363,8 +363,6 @@ void x86_rtl(uint32_t target)
     case RTL_Randomize: /* the ms of the day */
         RandSeed = (int32_t)clock_day_ms();
         return;
-    case RTL_Free: /* none is: the objects live as long as the game */
-        return;
     case RTL_FileSearch: { /* FileSearch(Name, DirList): the name if the game's folder has it */
         uint32_t n;
         const char *s = x86_string(r[X86_EAX], &n);
@@ -571,6 +569,11 @@ void x86_rtl(uint32_t target)
         wr8(r[X86_EAX], n);
         for (uint32_t i = 0; i < n; i++)
             wr8(r[X86_EAX] + 1 + i, (uint8_t)s[i]);
+        return;
+    }
+    case RTL_PStrCpy: { /* ShortString := ShortString */
+        for (uint32_t i = 0, n = rd8(r[X86_EDX]); i <= n; i++)
+            wr8(r[X86_EAX] + i, rd8(r[X86_EDX] + i));
         return;
     }
     case RTL_PStrNCpy: { /* ShortString := ShortString, up to cl characters */

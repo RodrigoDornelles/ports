@@ -60,7 +60,7 @@ static bool load(const uint8_t *exe, size_t size)
 
 static void unload(void) { }
 
-static int frame(const uint16_t held[2], const uint16_t pressed[2])
+static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_PADS])
 {
     static const unsigned numbers[5] = {
         RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_X, RETRO_DEVICE_ID_JOYPAD_Y,
