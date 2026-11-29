@@ -48,10 +48,23 @@
 #define GL_COMPILE_AND_EXECUTE 0x1301
 
 /* a call kept in a display list: the routine and its arguments */
+struct block;
 typedef struct {
     uint32_t op;
     double a[6];
+    struct block *block; /* for OP_BLOCK */
 } call_t;
+
+/* a list's glBegin..glEnd made once: its vertices with what they carry
+ * (colour, texture coordinate, normal) set by the list's own calls; the
+ * leading ones that the list left to the current values keep a count,
+ * those being the ones the list is called with */
+#define OP_BLOCK 0x10000
+typedef struct block {
+    int primitive, count;
+    gl_vertex_t *v;
+    int inherit[3]; /* colour, texcoord, normal: how many of the first vertices */
+} block_t;
 
 typedef struct {
     call_t *calls;
@@ -77,7 +90,15 @@ static struct {
     int compiling;
     bool execute;
     int nesting;
+    uint32_t version; /* of what a draw is drawn with, apart from the modelview: it changes when that does */
 } gl;
+
+static gl_draw_t cached;
+
+static void touch(void)
+{
+    gl.version++;
+}
 
 enum { AMBIENT, DIFFUSE, SPECULAR, POSITION };
 enum { EMISSION = POSITION };
@@ -161,13 +182,27 @@ static void set4(float *dst, double a, double b, double c, double d)
 }
 
 /* a new context: nothing kept, every state as GL starts it */
+static void forget(list_t *l)
+{
+    for (int i = 0; i < l->count; i++)
+        if (l->calls[i].op == OP_BLOCK) {
+            free(l->calls[i].block->v);
+            free(l->calls[i].block);
+        }
+    l->count = 0;
+}
+
 void opengl32_reset(void)
 {
-    for (int i = 0; i < gl.list_count; i++)
+    for (int i = 0; i < gl.list_count; i++) {
+        forget(&gl.lists[i]);
         free(gl.lists[i].calls);
+    }
     free(gl.lists);
     free(gl.vertices);
     memset(&gl, 0, sizeof gl);
+    gl.version = 1;
+    cached.id = 0;
     set4(gl.color, 1, 1, 1, 1);
     gl.normal[2] = 1;
     identity(gl.stack[0][0]);
@@ -192,6 +227,7 @@ static float aspect = 1;
 void opengl_aspect(float a)
 {
     aspect = a > 0 ? a : 1;
+    cached.id = 0;
 }
 
 static float zoom = 1, lift;
@@ -200,18 +236,30 @@ void opengl_zoom(float factor, float up)
 {
     zoom = factor;
     lift = up;
+    cached.id = 0;
 }
 
-static void state(gl_draw_t *d)
+/* what a draw is drawn with, rebuilt when something but the modelview
+ * changed (the version), the modelview taken every time */
+static const gl_draw_t *state(void)
 {
+    memcpy(cached.modelview, gl.stack[0][gl.depth[0]], sizeof cached.modelview);
+    cached.texture = gl.texture ? gl.bound : 0;
+    if (cached.id == gl.version)
+        return &cached;
+    gl_draw_t *d = &cached;
+    float modelview[16];
+    uint32_t texture = d->texture;
+    memcpy(modelview, d->modelview, sizeof modelview);
     memset(d, 0, sizeof *d);
-    memcpy(d->modelview, gl.stack[0][gl.depth[0]], sizeof d->modelview);
+    memcpy(d->modelview, modelview, sizeof modelview);
+    d->texture = texture;
+    d->id = gl.version;
     memcpy(d->projection, gl.stack[1][gl.depth[1]], sizeof d->projection);
     for (int col = 0; col < 4; col++)
         d->projection[col * 4] *= zoom / aspect;
     for (int col = 0; col < 4; col++)
         d->projection[col * 4 + 1] = zoom * d->projection[col * 4 + 1] + lift * d->projection[col * 4 + 3];
-    d->texture = gl.texture ? gl.bound : 0;
     d->blend = gl.blend;
     d->depth = gl.depth_test;
     d->cull = gl.cull;
@@ -232,87 +280,27 @@ static void state(gl_draw_t *d)
     memcpy(d->material_specular, gl.material[SPECULAR], sizeof none);
     memcpy(d->material_emission, gl.material[EMISSION], sizeof none);
     d->shininess = gl.shininess;
+    return d;
 }
 
-static gl_vertex_t *out;
-static int out_count, out_size;
-
-static void emit(const gl_vertex_t *v)
+/* glEnd: the vertices as what OpenGL ES draws: triangles, or their outlines
+ * as lines, of the polygons culling leaves (OpenGL culls them before
+ * outlining) */
+static void draw_vertices(const gl_vertex_t *v, int n, int p)
 {
-    if (out_count == out_size) {
-        out_size = out_size ? 2 * out_size : 256;
-        out = realloc(out, (size_t)out_size * sizeof *out);
+    const gl_draw_t *d = state();
+    if (p >= GL_TRIANGLES && gl.polygon == GL_LINE) {
+        gles_outline(v, n, p == GL_TRIANGLES ? 3 : p == GL_QUADS ? 4 : n, d, gl.cull, gl.cull_face != GL_BACK);
+        return;
     }
-    out[out_count++] = *v;
+    gles_draw(p == GL_POLYGON ? GL_TRIANGLE_FAN : p == GL_QUAD_STRIP ? GL_TRIANGLE_STRIP : (unsigned)p, v, n, d);
 }
 
-/* whether a polygon shows its front: counterclockwise on the screen */
-static bool front(const gl_vertex_t *v, int n, const gl_draw_t *d)
-{
-    float mvp[16], area = 0, x[64], y[64];
-    for (int col = 0; col < 4; col++)
-        for (int row = 0; row < 4; row++) {
-            float s = 0;
-            for (int k = 0; k < 4; k++)
-                s += d->projection[k * 4 + row] * d->modelview[col * 4 + k];
-            mvp[col * 4 + row] = s;
-        }
-    if (n > 64)
-        n = 64;
-    for (int i = 0; i < n; i++) {
-        float p[4] = { v[i].position[0], v[i].position[1], v[i].position[2], 1 }, c[4];
-        transform(mvp, p, c);
-        float w = c[3] != 0 ? c[3] : 1e-6f;
-        x[i] = c[0] / w;
-        y[i] = c[1] / w;
-    }
-    for (int i = 0; i < n; i++)
-        area += x[i] * y[(i + 1) % n] - x[(i + 1) % n] * y[i];
-    return area > 0;
-}
-
-/* glEnd: the vertices as triangles, or their outlines as lines, of the
- * polygons culling leaves (OpenGL culls them before outlining) */
 static void end(void)
 {
-    gl_vertex_t *v = gl.vertices;
-    int n = gl.count, p = gl.primitive;
+    int n = gl.count;
     gl.count = 0;
-    gl_draw_t d;
-    state(&d);
-    out_count = 0;
-    bool fill = p >= GL_TRIANGLES;
-    if (fill && gl.polygon == GL_LINE) {
-        int step = p == GL_TRIANGLES ? 3 : p == GL_QUADS ? 4 : n;
-        for (int s = 0; s + step <= n && step >= 2; s += step) {
-            if (gl.cull && front(&v[s], step, &d) == (gl.cull_face != GL_BACK))
-                continue;
-            for (int k = 0; k < step; k++) {
-                emit(&v[s + k]);
-                emit(&v[s + (k + 1) % step]);
-            }
-        }
-        gles_draw(GL_LINES, out, out_count, &d);
-        return;
-    }
-    switch (p) {
-    case GL_QUADS:
-        for (int s = 0; s + 4 <= n; s += 4) {
-            static const int order[6] = { 0, 1, 2, 0, 2, 3 };
-            for (int k = 0; k < 6; k++)
-                emit(&v[s + order[k]]);
-        }
-        gles_draw(GL_TRIANGLES, out, out_count, &d);
-        return;
-    case GL_POLYGON:
-        gles_draw(GL_TRIANGLE_FAN, v, n, &d);
-        return;
-    case GL_QUAD_STRIP:
-        gles_draw(GL_TRIANGLE_STRIP, v, n, &d);
-        return;
-    default:
-        gles_draw((unsigned)p, v, n, &d);
-    }
+    draw_vertices(gl.vertices, n, gl.primitive);
 }
 
 static void vertex(double x, double y, double z)
@@ -330,16 +318,36 @@ static void vertex(double x, double y, double z)
     memcpy(v->normal, gl.normal, sizeof v->normal);
 }
 
+/* a block's vertices as glEnd would have them: the leading ones that the
+ * list leaves open take what is current */
+static void run_block(const block_t *b)
+{
+    const gl_vertex_t *v = b->v;
+    if (b->inherit[0] || b->inherit[1] || b->inherit[2]) {
+        if (b->count > gl.size) {
+            gl.size = b->count;
+            gl.vertices = realloc(gl.vertices, (size_t)gl.size * sizeof *gl.vertices);
+        }
+        memcpy(gl.vertices, b->v, (size_t)b->count * sizeof *b->v);
+        for (int i = 0; i < b->inherit[0]; i++)
+            memcpy(gl.vertices[i].color, gl.color, sizeof gl.color);
+        for (int i = 0; i < b->inherit[1]; i++)
+            memcpy(gl.vertices[i].texcoord, gl.texcoord, sizeof gl.texcoord);
+        for (int i = 0; i < b->inherit[2]; i++)
+            memcpy(gl.vertices[i].normal, gl.normal, sizeof gl.normal);
+        v = gl.vertices;
+    }
+    draw_vertices(v, b->count, b->primitive);
+}
+
 static void enable(unsigned cap, bool on)
 {
-    switch (cap) {
-    case GL_BLEND: gl.blend = on; break;
-    case GL_TEXTURE_2D: gl.texture = on; break;
-    case GL_LIGHTING: gl.lighting = on; break;
-    case GL_DEPTH_TEST: gl.depth_test = on; break;
-    case GL_LIGHT0: gl.light0 = on; break;
-    case GL_CULL_FACE: gl.cull = on; break;
-    case GL_ALPHA_TEST: gl.alpha = on; break;
+    bool *flag = cap == GL_BLEND ? &gl.blend : cap == GL_TEXTURE_2D ? &gl.texture : cap == GL_LIGHTING ? &gl.lighting
+        : cap == GL_DEPTH_TEST ? &gl.depth_test : cap == GL_LIGHT0 ? &gl.light0 : cap == GL_CULL_FACE ? &gl.cull
+        : cap == GL_ALPHA_TEST ? &gl.alpha : NULL;
+    if (flag && *flag != on) {
+        *flag = on;
+        touch();
     }
 }
 
@@ -361,9 +369,12 @@ static void run(const call_t *c)
 {
     const double *a = c->a;
     switch (c->op) {
+    case OP_BLOCK: run_block(c->block); break;
     case OPENGL_glEnable: enable((unsigned)a[0], true); break;
     case OPENGL_glDisable: enable((unsigned)a[0], false); break;
     case OPENGL_glAlphaFunc:
+        if (gl.alpha_func != (unsigned)a[0] || gl.alpha_ref != (float)a[1])
+            touch();
         gl.alpha_func = (unsigned)a[0];
         gl.alpha_ref = (float)a[1];
         break;
@@ -383,11 +394,11 @@ static void run(const call_t *c)
         gl.normal[1] = (float)a[1];
         gl.normal[2] = (float)a[2];
         break;
-    case OPENGL_glTranslatef: translate(a[0], a[1], a[2]); break;
-    case OPENGL_glRotatef: rotate(a[0], a[1], a[2], a[3]); break;
-    case OPENGL_glLoadIdentity: identity(matrix()); break;
+    case OPENGL_glTranslatef: translate(a[0], a[1], a[2]); gl.mode ? touch() : (void)0; break;
+    case OPENGL_glRotatef: rotate(a[0], a[1], a[2], a[3]); gl.mode ? touch() : (void)0; break;
+    case OPENGL_glLoadIdentity: identity(matrix()); gl.mode ? touch() : (void)0; break;
     case OPENGL_glMatrixMode: gl.mode = a[0] == GL_PROJECTION; break;
-    case OPENGL_glFrustum: frustum(a[0], a[1], a[2], a[3], a[4], a[5]); break;
+    case OPENGL_glFrustum: frustum(a[0], a[1], a[2], a[3], a[4], a[5]); gl.mode ? touch() : (void)0; break;
     case OPENGL_glBindTexture: gl.bound = (uint32_t)a[1]; break;
     case OPENGL_glLightfv: {
         float v[4] = { (float)a[2], (float)a[3], (float)a[4], (float)a[5] };
@@ -395,15 +406,21 @@ static void run(const call_t *c)
             : a[1] == GL_POSITION ? POSITION : -1;
         if (a[0] != GL_LIGHT0 || at < 0)
             break;
+        float old[4];
+        memcpy(old, gl.light[at], sizeof old);
         if (at == POSITION)
             transform(gl.stack[0][gl.depth[0]], v, gl.light[POSITION]);
         else
             memcpy(gl.light[at], v, sizeof v);
+        if (memcmp(old, gl.light[at], sizeof old))
+            touch();
         break;
     }
     case OPENGL_glMaterialfv: {
         unsigned pname = (unsigned)a[1];
-        float v[4] = { (float)a[2], (float)a[3], (float)a[4], (float)a[5] };
+        float v[4] = { (float)a[2], (float)a[3], (float)a[4], (float)a[5] }, old[17];
+        memcpy(old, gl.material, sizeof gl.material);
+        old[16] = gl.shininess;
         if (pname == GL_AMBIENT || pname == GL_AMBIENT_AND_DIFFUSE)
             memcpy(gl.material[AMBIENT], v, sizeof v);
         if (pname == GL_DIFFUSE || pname == GL_AMBIENT_AND_DIFFUSE)
@@ -414,12 +431,24 @@ static void run(const call_t *c)
             memcpy(gl.material[EMISSION], v, sizeof v);
         if (pname == GL_SHININESS)
             gl.shininess = v[0];
+        if (memcmp(old, gl.material, sizeof gl.material) || old[16] != gl.shininess)
+            touch();
         break;
     }
-    case OPENGL_glLineWidth: gl.line_width = (float)a[0]; break;
+    case OPENGL_glLineWidth:
+        if (gl.line_width != (float)a[0])
+            touch();
+        gl.line_width = (float)a[0];
+        break;
     case OPENGL_glPolygonMode: gl.polygon = (unsigned)a[1]; break;
-    case OPENGL_glCullFace: gl.cull_face = (unsigned)a[0]; break;
+    case OPENGL_glCullFace:
+        if (gl.cull_face != (unsigned)a[0])
+            touch();
+        gl.cull_face = (unsigned)a[0];
+        break;
     case OPENGL_glBlendFunc:
+        if (gl.blend_src != (unsigned)a[0] || gl.blend_dst != (unsigned)a[1])
+            touch();
         gl.blend_src = (unsigned)a[0];
         gl.blend_dst = (unsigned)a[1];
         break;
@@ -518,6 +547,150 @@ static bool take(uint32_t target, call_t *c)
     return false;
 }
 
+/* the list's calls, its glBegin..glEnd made blocks: the colour, texture
+ * coordinate and normal calls folded into the vertices they come before
+ * (and given once more where the list ends, or calls another); a list
+ * with anything else between glBegin and glEnd stays as it was */
+static void compile(list_t *l)
+{
+    call_t *out = malloc((size_t)(4 * l->count + 8) * sizeof *out);
+    float color[4], texcoord[2], normal[3];
+    bool known[3] = { false, false, false };
+    block_t *b = NULL;
+    int n = 0, cap = 0;
+    bool ok = out != NULL;
+    for (int i = 0; ok && i < l->count; i++) {
+        const call_t *c = &l->calls[i];
+        switch (c->op) {
+        case OPENGL_glColor4f:
+            set4(color, c->a[0], c->a[1], c->a[2], c->a[3]);
+            known[0] = true;
+            break;
+        case OPENGL_glTexCoord2f:
+            texcoord[0] = (float)c->a[0];
+            texcoord[1] = (float)c->a[1];
+            known[1] = true;
+            break;
+        case OPENGL_glNormal3f:
+            normal[0] = (float)c->a[0];
+            normal[1] = (float)c->a[1];
+            normal[2] = (float)c->a[2];
+            known[2] = true;
+            break;
+        case OPENGL_glBegin:
+            if (b)
+                ok = false;
+            b = calloc(1, sizeof *b);
+            ok = ok && b;
+            if (b)
+                b->primitive = (int)c->a[0];
+            cap = 0;
+            break;
+        case OPENGL_glVertex3f: {
+            if (!b)
+                break;
+            if (b->count == cap) {
+                cap = cap ? 2 * cap : 8;
+                b->v = realloc(b->v, (size_t)cap * sizeof *b->v);
+                ok = ok && b->v;
+                if (!b->v)
+                    break;
+            }
+            gl_vertex_t *v = &b->v[b->count++];
+            v->position[0] = (float)c->a[0];
+            v->position[1] = (float)c->a[1];
+            v->position[2] = (float)c->a[2];
+            for (int k = 0; k < 3; k++)
+                b->inherit[k] += !known[k];
+            memcpy(v->color, known[0] ? color : (float[4]){ 0 }, sizeof v->color);
+            memcpy(v->texcoord, known[1] ? texcoord : (float[2]){ 0 }, sizeof v->texcoord);
+            memcpy(v->normal, known[2] ? normal : (float[3]){ 0 }, sizeof v->normal);
+            break;
+        }
+        case OPENGL_glEnd:
+            if (b) {
+                memset(&out[n], 0, sizeof out[n]);
+                out[n].op = OP_BLOCK;
+                out[n++].block = b;
+                b = NULL;
+            }
+            break;
+        default:
+            if (b) {
+                ok = false;
+                break;
+            }
+            if (c->op == OPENGL_glCallList) {
+                if (known[0]) {
+                    memset(&out[n], 0, sizeof out[n]);
+                    out[n].op = OPENGL_glColor4f;
+                    memcpy(out[n].a, (double[4]){ color[0], color[1], color[2], color[3] }, 4 * sizeof(double));
+                    n++;
+                }
+                if (known[1]) {
+                    memset(&out[n], 0, sizeof out[n]);
+                    out[n].op = OPENGL_glTexCoord2f;
+                    out[n].a[0] = texcoord[0];
+                    out[n].a[1] = texcoord[1];
+                    n++;
+                }
+                if (known[2]) {
+                    memset(&out[n], 0, sizeof out[n]);
+                    out[n].op = OPENGL_glNormal3f;
+                    out[n].a[0] = normal[0];
+                    out[n].a[1] = normal[1];
+                    out[n].a[2] = normal[2];
+                    n++;
+                }
+                known[0] = known[1] = known[2] = false;
+            }
+            out[n++] = *c;
+        }
+    }
+    if (ok && !b) {
+        /* the colour, texture coordinate and normal the list leaves current */
+        if (known[0]) {
+            memset(&out[n], 0, sizeof out[n]);
+            out[n].op = OPENGL_glColor4f;
+            memcpy(out[n].a, (double[4]){ color[0], color[1], color[2], color[3] }, 4 * sizeof(double));
+            n++;
+        }
+        if (known[1]) {
+            memset(&out[n], 0, sizeof out[n]);
+            out[n].op = OPENGL_glTexCoord2f;
+            out[n].a[0] = texcoord[0];
+            out[n].a[1] = texcoord[1];
+            n++;
+        }
+        if (known[2]) {
+            memset(&out[n], 0, sizeof out[n]);
+            out[n].op = OPENGL_glNormal3f;
+            out[n].a[0] = normal[0];
+            out[n].a[1] = normal[1];
+            out[n].a[2] = normal[2];
+            n++;
+        }
+    } else
+        ok = false;
+    if (!ok) {
+        for (int i = 0; out && i < n; i++)
+            if (out[i].op == OP_BLOCK) {
+                free(out[i].block->v);
+                free(out[i].block);
+            }
+        if (b) {
+            free(b->v);
+            free(b);
+        }
+        free(out);
+        return;
+    }
+    free(l->calls);
+    l->calls = out;
+    l->count = n;
+    l->size = 4 * l->count + 8;
+}
+
 bool opengl_call(uint32_t target)
 {
     uint32_t *r = x86.r;
@@ -542,12 +715,14 @@ bool opengl_call(uint32_t target)
         gl.execute = arg(1) == GL_COMPILE_AND_EXECUTE;
         drop(8);
         if (id >= 1 && id <= gl.list_count) {
-            gl.lists[id - 1].count = 0;
+            forget(&gl.lists[id - 1]);
             gl.compiling = id;
         }
         return true;
     }
     case OPENGL_glEndList:
+        if (gl.compiling)
+            compile(&gl.lists[gl.compiling - 1]);
         gl.compiling = 0;
         return true;
     case OPENGL_glGetDoublev: { /* glGetDoublev(pname, params): the matrices */

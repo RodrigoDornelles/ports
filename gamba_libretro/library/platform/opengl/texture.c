@@ -29,6 +29,13 @@ static void load_texture(void)
     for (char *c = base; *c; c++)
         if (*c >= 'a' && *c <= 'z')
             *c = (char)(*c - 32);
+    char key[600];
+    snprintf(key, sizeof key, "%d:%s:%s", r[X86_ECX] & 0xff, type, r[X86_ECX] & 0xff ? base : name);
+    uint32_t known = opengl_texture_find(key);
+    if (known) {
+        wr32(r[X86_EDX], known);
+        return;
+    }
     size_t exe_size;
     const uint8_t *exe = gamba_exe(&exe_size);
     blob_t res = { 0 };
@@ -52,7 +59,7 @@ static void load_texture(void)
         memcpy(rgba + row * (size_t)(h - 1 - y), tmp, row);
     }
     free(tmp);
-    wr32(r[X86_EDX], opengl_texture(rgba, w, h));
+    wr32(r[X86_EDX], opengl_texture(key, rgba, w, h));
     stbi_image_free(rgba);
 }
 

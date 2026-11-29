@@ -20,7 +20,7 @@ uniform vec4 u_material_specular;
 uniform vec4 u_material_emission;
 uniform float u_shininess;
 varying vec4 v_color;
-varying vec2 v_texcoord;
+varying highp vec2 v_texcoord;
 
 void main() {
   vec4 eye = u_modelview * vec4(a_position, 1.0);

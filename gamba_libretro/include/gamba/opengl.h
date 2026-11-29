@@ -57,7 +57,9 @@ void opengl_overlay_base(int width);
  * GLTexture's LoadTexture) */
 bool opengl_unit(uint32_t target);
 
+/* a texture the game asked for by its key, or 0 if there is none yet */
+uint32_t opengl_texture_find(const char *key);
 /* a texture made from 32-bit RGBA pixels, in the rows OpenGL takes (the
  * first at t 0), scaled to powers of two as gluBuild2DMipmaps did, drawn
  * with linear filters; the name glBindTexture takes */
-uint32_t opengl_texture(const uint8_t *rgba, int w, int h);
+uint32_t opengl_texture(const char *key, const uint8_t *rgba, int w, int h);
