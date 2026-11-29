@@ -63,3 +63,8 @@ proc chavesarena_frame(keys: ptr UncheckedArray[uint16], count: cint): cint {.ex
 
 proc chavesarena_level(level: cint) {.exportc, cdecl.} =
   wr8(dificuldade, uint32(clamp(level, 1, 5)))
+
+## what the game keeps in Nim: the frame's interval and the clock its time is read from
+proc chavesarena_state(s: pointer) {.exportc, cdecl.} =
+  state(s, interval)
+  state(s, clock)

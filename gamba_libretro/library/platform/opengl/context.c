@@ -7,6 +7,7 @@
 
 #include "gamba/delphix.h"
 #include "gamba/opengl.h"
+#include "gamba/state.h"
 #include "gles.h"
 
 /* The frontend's OpenGL ES 2 context and what draws in it: one program,
@@ -62,6 +63,7 @@ typedef ptrdiff_t GLsizeiptr;
     X(void, glClearColor, (GLfloat, GLfloat, GLfloat, GLfloat)) \
     X(void, glClear, (GLbitfield)) \
     X(void, glGenTextures, (GLsizei, GLuint *)) \
+    X(void, glDeleteTextures, (GLsizei, const GLuint *)) \
     X(void, glBindTexture, (GLenum, GLuint)) \
     X(void, glActiveTexture, (GLenum)) \
     X(void, glTexParameteri, (GLenum, GLenum, GLint)) \
@@ -151,6 +153,10 @@ static struct {
     int atlas_x, atlas_y; /* where the texture is in the atlas, or -1 */
 } *textures;
 static int texture_count;
+/* the GL names of textures forgotten, deleted when a frame begins, which is
+ * where the context is the frontend's to use */
+static GLuint *dead;
+static int dead_count;
 
 /* the small textures, side by side in one, so that draws of different ones
  * can be drawn together: each with a border of what the texture repeating
@@ -256,6 +262,10 @@ bool opengl_context(retro_environment_t environ_cb, const char *vertex, const ch
 
 void opengl_frame_begin(surface_t *s)
 {
+    if (ready)
+        for (; dead_count > 0; dead_count--)
+            glDeleteTextures(1, &dead[dead_count - 1]);
+    dead_count = 0;
     swapped = false;
     primed = false;
     canvas_fill_rect(s, 0, 0, s->w, s->h, OPENGL_KEY);
@@ -848,4 +858,62 @@ static void finish(void)
     if (primed)
         glBindBuffer(GL_ARRAY_BUFFER, 0);
     primed = false;
+}
+
+/* every texture forgotten (a state loaded over others in a different order) */
+static void textures_forget(void)
+{
+    for (int t = 0; t < texture_count; t++) {
+        if (textures[t].name) {
+            dead = realloc(dead, (size_t)(dead_count + 1) * sizeof *dead);
+            dead[dead_count++] = textures[t].name;
+        }
+        free(textures[t].rgba);
+        free(textures[t].key);
+    }
+    free(textures);
+    textures = NULL;
+    texture_count = 0;
+    if (atlas_rgba)
+        memset(atlas_rgba, 0, (size_t)ATLAS_W * ATLAS_H * 4);
+    atlas_x = atlas_y = atlas_row = atlas_dirty0 = atlas_dirty1 = 0;
+}
+
+void opengl_textures_state(state_t *s)
+{
+    int n = texture_count;
+    STATE(s, n);
+    if (!s->ok || n < 0 || n > 4096) {
+        s->ok = false;
+        return;
+    }
+    char **keys = calloc((size_t)(n ? n : 1), sizeof *keys);
+    for (int t = 0; keys && s->ok && t < n; t++) {
+        uint32_t len = s->saving ? (uint32_t)strlen(textures[t].key) : 0;
+        STATE(s, len);
+        if (len >= 1024) {
+            s->ok = false;
+            break;
+        }
+        keys[t] = calloc(1, len + 1);
+        if (s->saving && keys[t])
+            memcpy(keys[t], textures[t].key, len);
+        if (keys[t])
+            state_bytes(s, keys[t], len);
+    }
+    if (!s->saving && s->ok && keys) {
+        /* the textures there are, if they are the first of those saved (as a game
+         * a little further along has them), stay; else all are made again, in order */
+        int same = 0;
+        while (same < texture_count && same < n && keys[same] && !strcmp(textures[same].key, keys[same]))
+            same++;
+        if (same != texture_count)
+            textures_forget(), same = 0;
+        for (int t = same; s->ok && t < n; t++)
+            if (!keys[t] || opengl_texture_from(keys[t]) != (uint32_t)t + 1)
+                s->ok = false;
+    }
+    for (int t = 0; keys && t < n; t++)
+        free(keys[t]);
+    free(keys);
 }

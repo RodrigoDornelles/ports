@@ -4,6 +4,7 @@
 
 #include "gamba/delphix.h"
 #include "gamba/opengl.h"
+#include "gamba/state.h"
 #include "gamba/x86.h"
 #include "gles.h"
 
@@ -764,3 +765,94 @@ bool opengl_call(uint32_t target)
     }
     return false;
 }
+
+/* one list's calls, a block's vertices with the call that holds it */
+static void list_state(state_t *s, list_t *l)
+{
+    int n = l->count;
+    STATE(s, n);
+    if (!s->saving && s->ok) {
+        if (n < 0 || n > 1 << 22) {
+            s->ok = false;
+            return;
+        }
+        l->calls = calloc((size_t)(n ? n : 1), sizeof *l->calls);
+        l->count = l->size = l->calls ? n : 0;
+        if (!l->calls) {
+            s->ok = false;
+            return;
+        }
+    }
+    for (int i = 0; s->ok && i < n; i++) {
+        call_t *c = &l->calls[i];
+        STATE(s, c->op);
+        STATE(s, c->a);
+        if (c->op != OP_BLOCK)
+            continue;
+        block_t tmp = { 0 }, *b = s->saving ? c->block : &tmp;
+        STATE(s, b->primitive);
+        STATE(s, b->count);
+        STATE(s, b->inherit);
+        if (!s->saving) {
+            if (b->count < 0 || b->count > 1 << 22) {
+                s->ok = false;
+                return;
+            }
+            c->block = calloc(1, sizeof *c->block);
+            if (!c->block) {
+                s->ok = false;
+                return;
+            }
+            *c->block = tmp;
+            c->block->v = calloc((size_t)(tmp.count ? tmp.count : 1), sizeof *tmp.v);
+            if (!c->block->v) {
+                s->ok = false;
+                return;
+            }
+            b = c->block;
+        }
+        state_bytes(s, b->v, (size_t)b->count * sizeof *b->v);
+    }
+}
+
+void opengl_state(state_t *s)
+{
+    opengl_textures_state(s);
+    __typeof__(gl) t = gl;
+    t.vertices = NULL;
+    t.lists = NULL;
+    t.count = t.size = 0;
+    STATE(s, t);
+    int lists = gl.list_count;
+    STATE(s, lists);
+    if (!s->saving && (!s->ok || lists < 0 || lists > 1 << 16)) {
+        s->ok = false;
+        return;
+    }
+    list_t *loaded = s->saving ? gl.lists : calloc((size_t)(lists ? lists : 1), sizeof *loaded);
+    for (int i = 0; s->ok && i < lists; i++)
+        list_state(s, &loaded[i]);
+    if (s->saving)
+        return;
+    if (!s->ok) {
+        for (int i = 0; i < lists; i++) {
+            forget(&loaded[i]);
+            free(loaded[i].calls);
+        }
+        free(loaded);
+        return;
+    }
+    for (int i = 0; i < gl.list_count; i++) {
+        forget(&gl.lists[i]);
+        free(gl.lists[i].calls);
+    }
+    free(gl.lists);
+    t.vertices = gl.vertices;
+    t.size = gl.size;
+    t.lists = loaded;
+    t.list_count = lists;
+    gl = t;
+    cached.id = 0;
+    touch();
+}
+

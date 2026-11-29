@@ -60,6 +60,13 @@ static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_P
 
 static const struct retro_variable options[] = { { NULL, NULL } };
 
+static void state(state_t *s)
+{
+    delphix_state(s);
+    chavesarena_state(s);
+    opengl_state(s);
+}
+
 const gamba_game_t chavesarena_game = {
     .name = "Chaves Arena",
     .unit = "ChavesArena",
@@ -70,5 +77,6 @@ const gamba_game_t chavesarena_game = {
     .load = load,
     .unload = unload,
     .configure = configure,
+    .state = state,
     .frame = frame,
 };

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "gamba/state.h"
+
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -59,6 +61,14 @@ bool opengl_unit(uint32_t target);
 
 /* a texture the game asked for by its key, or 0 if there is none yet */
 uint32_t opengl_texture_find(const char *key);
+/* a texture made again from its key (texture.c), the id it takes next; 0 if it cannot */
+uint32_t opengl_texture_from(const char *key);
+/* the GL state the game keeps on the CPU, in its state (gamba/state.h): the
+ * current values and matrices, the display lists it compiled and the textures
+ * it loaded, by key and in order, so that the atlas packs them as it did; what
+ * the GPU holds is drawn again by the game's next frame */
+void opengl_state(state_t *s);
+void opengl_textures_state(state_t *s);
 /* a texture made from 32-bit RGBA pixels, in the rows OpenGL takes (the
  * first at t 0), scaled to powers of two as gluBuild2DMipmaps did, drawn
  * with linear filters; the name glBindTexture takes */
