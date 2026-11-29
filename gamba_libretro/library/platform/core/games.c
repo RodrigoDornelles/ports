@@ -33,8 +33,18 @@ const struct retro_variable gamba_options[] = {
     { NULL, NULL },
 };
 
+static int net_level = -1, net_arcade = -1;
+
+void gamba_net_options(int level, int arcade)
+{
+    net_level = level;
+    net_arcade = arcade;
+}
+
 int gamba_level(void)
 {
+    if (net_level >= 0)
+        return net_level;
     static const char *const levels[] = { "very easy", "easy", "normal", "hard", "very hard" };
     const char *v = gamba_option("gamba-level");
     for (int i = 0; v && i < 5; i++)
@@ -45,6 +55,8 @@ int gamba_level(void)
 
 bool gamba_arcade(void)
 {
+    if (net_arcade >= 0)
+        return net_arcade;
     const char *v = gamba_option("gamba-arcade");
     return !v || strcasecmp(v, "disabled");
 }

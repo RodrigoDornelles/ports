@@ -31,3 +31,4 @@ int streetchaves_start(int player, uint16_t *keys);
 int streetchaves_tela(void);
 int streetchaves_back(void);
 void streetchaves_state(void *s);
+void streetchaves_netgame(void);

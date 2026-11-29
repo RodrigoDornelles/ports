@@ -7,6 +7,7 @@
 #include "libretro.h"
 
 #include "gamba/game.h"
+#include "gamba/multiplayer.h"
 #include "gamba/opengl.h"
 #include "gamba/state.h"
 #include "gamba/x86.h"
@@ -205,6 +206,8 @@ bool retro_load_game(const struct retro_game_info *info)
         gamba_log("%s: %s did not load\n", vfs_exe(), game->name);
     else {
         gamba_log("%s: %s\n", vfs_exe(), game->name);
+        if (game->players && game->netgame)
+            environ_cb(RETRO_ENVIRONMENT_SET_NETPACKET_INTERFACE, (void *)multiplayer_interface());
         form_baseline();
         interval = game->interval;
         if (game->configure)
@@ -225,21 +228,32 @@ static uint16_t pad(unsigned port)
     return buttons;
 }
 
-void retro_run(void)
+/* the video and the sound of a frame the game ran (silence if frames is 0: its audio goes on from where it was) */
+static void present(void)
 {
-    input_poll_cb();
-    bool changed = false;
-    if (game->configure && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &changed) && changed)
-        game->configure();
-    uint16_t pressed[GAMBA_PADS];
-    for (unsigned p = 0; p < GAMBA_PADS; p++) {
-        uint16_t b = pad(p);
-        pressed[p] = b & ~held[p];
-        held[p] = b;
+    if (game->vertex) {
+        video_cb(opengl_frame_end(dx_screen()) ? RETRO_HW_FRAME_BUFFER_VALID : NULL, (unsigned)dx_screen()->w,
+            (unsigned)dx_screen()->h, 0);
+    } else {
+        const surface_t *out = dx_screen();
+        video_cb(out->px, (unsigned)out->w, (unsigned)out->h, (size_t)out->w * sizeof *out->px);
     }
+}
+
+static size_t audio_frames(void)
+{
+    audio_rest += DX_RATE * (unsigned)(interval > 0 ? interval : 17);
+    size_t frames = audio_rest / 1000;
+    audio_rest %= 1000;
+    return frames > 2 * (DX_RATE / 10) / 2 ? 2 * (DX_RATE / 10) / 2 : frames;
+}
+
+/* a frame of the game with the pads given */
+static void run_frame(const uint16_t pads[GAMBA_PADS], const uint16_t pressed[GAMBA_PADS])
+{
     if (game->vertex)
         opengl_frame_begin(dx_screen());
-    int next = game->frame(held, pressed);
+    int next = game->frame(pads, pressed);
     if (dx_terminated())
         environ_cb(RETRO_ENVIRONMENT_SHUTDOWN, NULL);
     if (next != interval) {
@@ -248,22 +262,55 @@ void retro_run(void)
         retro_get_system_av_info(&av);
         environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &av);
     }
-    if (game->vertex) {
-        video_cb(opengl_frame_end(dx_screen()) ? RETRO_HW_FRAME_BUFFER_VALID : NULL, (unsigned)dx_screen()->w,
-            (unsigned)dx_screen()->h, 0);
-    } else {
-        const surface_t *out = dx_screen();
-        video_cb(out->px, (unsigned)out->w, (unsigned)out->h, (size_t)out->w * sizeof *out->px);
-    }
-
+    present();
     static int16_t audio[2 * (DX_RATE / 10)];
-    audio_rest += DX_RATE * (unsigned)(interval > 0 ? interval : 17);
-    size_t frames = audio_rest / 1000;
-    audio_rest %= 1000;
-    if (frames > sizeof audio / sizeof *audio / 2)
-        frames = sizeof audio / sizeof *audio / 2;
+    size_t frames = audio_frames();
     dx_mix(audio, frames);
     audio_batch_cb(audio, frames);
+}
+
+/* no frame of the game: what it drew last, with what the session says over it, and silence */
+static void wait_frame(void)
+{
+    surface_t *s = dx_screen();
+    if (!game->vertex) {
+        const char *text = mp_status();
+        int w = canvas_text_width(10, text);
+        canvas_fill_rect(s, 0, s->h - 22, s->w, s->h, 0);
+        canvas_text_out(s, (s->w - w) / 2, s->h - 20, 0xFFFFFF, 10, text);
+    }
+    present();
+    static int16_t silence[2 * (DX_RATE / 10)];
+    audio_batch_cb(silence, audio_frames());
+}
+
+void retro_run(void)
+{
+    input_poll_cb();
+    bool changed = false;
+    if (game->configure && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &changed) && changed)
+        game->configure();
+    if (mp_active()) {
+        uint16_t nh[GAMBA_PADS] = { 0 }, np[GAMBA_PADS] = { 0 };
+        int r = mp_step(pad(0), nh, np);
+        if (r == MP_RUN) {
+            memcpy(held, nh, sizeof held);
+            run_frame(nh, np);
+            mp_after();
+            return;
+        }
+        if (r == MP_WAIT) {
+            wait_frame();
+            return;
+        }
+    }
+    uint16_t pressed[GAMBA_PADS];
+    for (unsigned p = 0; p < GAMBA_PADS; p++) {
+        uint16_t b = pad(p);
+        pressed[p] = b & ~held[p];
+        held[p] = b;
+    }
+    run_frame(held, pressed);
 }
 
 bool retro_load_game_special(unsigned type, const struct retro_game_info *info, size_t num)
@@ -375,3 +422,70 @@ void retro_cheat_set(unsigned index, bool enabled, const char *code) { (void)ind
 unsigned retro_get_region(void) { return RETRO_REGION_NTSC; }
 void *retro_get_memory_data(unsigned id) { (void)id; return NULL; }
 size_t retro_get_memory_size(unsigned id) { (void)id; return 0; }
+
+/* what the session asks of the core: the state to give, taking one, and the hash that says two agree */
+uint8_t *gamba_net_state(size_t *size)
+{
+    return state_write(size);
+}
+
+bool gamba_net_load(const uint8_t *data, size_t size, int level, int arcade)
+{
+    gamba_net_options(level, arcade);
+    bool ok = retro_unserialize(data, size);
+    if (ok && game->configure)
+        game->configure();
+    return ok;
+}
+
+uint32_t gamba_net_hash(void)
+{
+    return x86_hash();
+}
+
+/* the host's, as a session starts: its levels and coins, and the game at the fighter selection */
+void gamba_net_prepare(int level, int arcade)
+{
+    gamba_net_options(level, arcade);
+    if (game->configure)
+        game->configure();
+    game->netgame();
+}
+
+/* the session is over: the machine's own levels and coins again */
+void gamba_net_end(void)
+{
+    gamba_net_options(-1, -1);
+    if (game && game->configure)
+        game->configure();
+}
+
+/* the session's account of itself, in the frontend's log */
+void gamba_net_log(const char *text)
+{
+    gamba_log("netplay: %s\n", text);
+}
+
+int gamba_net_game(void)
+{
+    return game ? (int)game_index() : -1;
+}
+
+int gamba_net_level(void)
+{
+    return gamba_level();
+}
+
+int gamba_net_arcade(void)
+{
+    return gamba_arcade();
+}
+
+const char *gamba_net_username(void)
+{
+    const char *name = NULL;
+    if (environ_cb(RETRO_ENVIRONMENT_GET_USERNAME, &name) && name && *name)
+        return name;
+    return "Player";
+}
+

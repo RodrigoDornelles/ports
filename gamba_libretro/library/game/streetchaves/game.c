@@ -98,5 +98,7 @@ const gamba_game_t streetchaves_game = {
     .unload = unload,
     .configure = configure,
     .state = state,
+    .players = 2,
+    .netgame = streetchaves_netgame,
     .frame = frame,
 };

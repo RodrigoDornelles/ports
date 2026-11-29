@@ -76,3 +76,14 @@ proc streetchaves_state(s: pointer) {.exportc, cdecl.} =
     if cenario != "" and cenario != cenarioCarregado:
       carregarcenario(cenario)
   state(s, idiomaCarregado)
+
+## a netgame: the game at the fighter selection with both people in, their coins put in
+proc streetchaves_netgame() {.exportc, cdecl.} =
+  jogador[1].jogando := 0
+  jogador[2].jogando := 0
+  tela := 1
+  creditos := 2
+  contador := 0
+  FormKeyDown(Word(ord('1')))
+  FormKeyDown(Word(ord('2')))
+

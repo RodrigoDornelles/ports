@@ -58,6 +58,20 @@ void x86_map_rom(uint32_t base, void *mem, uint32_t size)
 
 static uint32_t clock_ms;
 
+/* what two machines of the same game must agree on: the memory the game writes
+ * and the seed, not the structs, which have bytes of padding of their own */
+uint32_t x86_hash(void)
+{
+    uint64_t h = 1469598103934665603ull;
+    for (int i = 0; i < X86_REGIONS; i++)
+        if (x86_regions[i].mem && x86_regions[i].state)
+            for (uint32_t k = 0; k < x86_regions[i].size; k++)
+                h = (h ^ x86_regions[i].mem[k]) * 1099511628211ull;
+    for (int k = 0; k < 4; k++)
+        h = (h ^ (((uint32_t)RandSeed >> (8 * k)) & 0xff)) * 1099511628211ull;
+    return (uint32_t)(h ^ h >> 32);
+}
+
 /* the machine and what it holds: registers, the x87, every region the game
  * writes, the random seed and the clock the time is read from */
 void x86_state(state_t *s)

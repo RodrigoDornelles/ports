@@ -39,6 +39,7 @@ extern x86_region_t x86_regions[X86_REGIONS];
 void x86_map(uint32_t base, void *mem, uint32_t size);
 /* every region but the stack and the heap: what a game mapped goes when another loads */
 void x86_unmap_all(void);
+uint32_t x86_hash(void);
 /* memory the game only reads, the code, which a state leaves out */
 void x86_map_rom(uint32_t base, void *mem, uint32_t size);
 

@@ -35,6 +35,10 @@ typedef struct {
     /* what it keeps outside the machine and the platform (its Nim's variables),
      * written or read (gamba/state.h); NULL, a game with no state to save */
     void (*state)(state_t *s);
+    /* how many may play over the network (0: none); and what puts the game
+     * where they all are in, at the fighter selection, with their coins */
+    int players;
+    void (*netgame)(void);
     /* a frame: each pad's buttons held, and those pressed since the last
      * (RETRO_DEVICE_ID_JOYPAD_* bits); the ms it lasts */
     int (*frame)(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_PADS]);
@@ -55,6 +59,8 @@ extern const gamba_game_t *const gamba_games[];
  * (very hard), each game putting it on its own scale */
 extern const struct retro_variable gamba_options[];
 int gamba_level(void);
+/* the host's levels and coins for a session's sake, which the options of the machine give way to (-1: the options') */
+void gamba_net_options(int level, int arcade);
 
 /* gamba-arcade: a coin is needed to start (the default) or it is not */
 bool gamba_arcade(void);
