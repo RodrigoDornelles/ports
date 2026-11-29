@@ -218,7 +218,7 @@ void retro_run(void)
         video_cb(opengl_frame_end(dx_screen()) ? RETRO_HW_FRAME_BUFFER_VALID : NULL, (unsigned)dx_screen()->w,
             (unsigned)dx_screen()->h, 0);
     } else {
-        const surface_t *out = game->screen();
+        const surface_t *out = dx_screen();
         video_cb(out->px, (unsigned)out->w, (unsigned)out->h, (size_t)out->w * sizeof *out->px);
     }
 

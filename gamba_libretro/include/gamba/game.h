@@ -31,9 +31,6 @@ typedef struct {
     /* a frame: each pad's buttons held, and those pressed since the last
      * (RETRO_DEVICE_ID_JOYPAD_* bits); the ms it lasts */
     int (*frame)(const uint16_t held[2], const uint16_t pressed[2]);
-    /* what it shows, without OpenGL; its size is the screen its form
-     * made (dx_screen), the frontend's frame */
-    const surface_t *(*screen)(void);
 } gamba_game_t;
 
 extern const gamba_game_t streetchaves_game, madrugaworld_game, chavesarena_game;

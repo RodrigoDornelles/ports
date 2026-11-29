@@ -21,8 +21,6 @@
 enum control { MODERN, ARCADE, SINGLE };
 static enum control control = MODERN;
 static unsigned picked[2];
-static bool viewer;
-static surface_t viewer_screen;
 
 static const unsigned buttons[4] = {
     RETRO_DEVICE_ID_JOYPAD_B, RETRO_DEVICE_ID_JOYPAD_A, RETRO_DEVICE_ID_JOYPAD_X, RETRO_DEVICE_ID_JOYPAD_Y,
@@ -30,7 +28,6 @@ static const unsigned buttons[4] = {
 
 static const struct retro_variable options[] = {
     { "streetchaves-control", "Controls; modern|arcade|single" },
-    { "streetchaves-viewer", "Asset viewer instead of the game; disabled|enabled" },
     { NULL, NULL },
 };
 
@@ -83,19 +80,11 @@ static bool load(const uint8_t *exe, size_t size)
         gamba_log("no form in the exe\n");
     config_open(gamba_save_dir());
     streetchaves_v1_create();
-    const char *v = gamba_option("streetchaves-viewer");
-    viewer = v && !strcmp(v, "enabled");
-    if (!viewer)
-        return true;
-    surface_new(&viewer_screen, DX_WIDTH, DX_HEIGHT);
-    return viewer_init(exe, size);
+    return true;
 }
 
 static void unload(void)
 {
-    if (viewer)
-        viewer_deinit();
-    surface_free(&viewer_screen);
     config_close();
     texts_free();
 }
@@ -123,10 +112,6 @@ static uint32_t states(uint16_t b, uint16_t press, unsigned port, bool menu)
 
 static int frame(const uint16_t held[2], const uint16_t pressed[2])
 {
-    if (viewer) {
-        viewer_run(held[0], &viewer_screen);
-        return 28;
-    }
     uint16_t keys[8];
     int count = 0;
     bool menu = streetchaves_v1_tela() != 7;
@@ -149,11 +134,6 @@ static int frame(const uint16_t held[2], const uint16_t pressed[2])
     return streetchaves_v1_frame(keys, count);
 }
 
-static const surface_t *screen(void)
-{
-    return viewer ? &viewer_screen : dx_screen();
-}
-
 const gamba_game_t streetchaves_game = {
     .name = "Street Chaves",
     .unit = "ChavesGolpes",
@@ -163,5 +143,4 @@ const gamba_game_t streetchaves_game = {
     .unload = unload,
     .configure = configure,
     .frame = frame,
-    .screen = screen,
 };

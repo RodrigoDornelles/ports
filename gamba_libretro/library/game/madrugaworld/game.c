@@ -47,11 +47,6 @@ static int frame(const uint16_t held[2], const uint16_t pressed[2])
     return madrugaworld_frame(keys, count);
 }
 
-static const surface_t *screen(void)
-{
-    return dx_screen();
-}
-
 static const struct retro_variable options[] = { { NULL, NULL } };
 
 const gamba_game_t madrugaworld_game = {
@@ -63,5 +58,4 @@ const gamba_game_t madrugaworld_game = {
     .unload = unload,
     .configure = configure,
     .frame = frame,
-    .screen = screen,
 };

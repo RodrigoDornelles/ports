@@ -2,7 +2,7 @@
 
 #include "gamba/platform.h"
 
-/* Street Chaves' display mode, and the viewer's */
+/* Street Chaves' display mode */
 #define DX_WIDTH 400
 #define DX_HEIGHT 300
 
