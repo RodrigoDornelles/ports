@@ -34,7 +34,7 @@ proc dx_waves_load(list, index: cint, name: cstring): bool {.importc, cdecl.}
 proc vfs_exists(name: cstring): bool {.importc, cdecl.}
 proc vfs_load(name: cstring, size: ptr csize_t): pointer {.importc, cdecl.}
 proc c_free(p: pointer) {.importc: "free", header: "<stdlib.h>".}
-proc clock_day_ms(): uint32 {.importc, cdecl.}
+proc randomize_seed(): uint32 {.importc, cdecl.}
 
 proc RGB*(r, g, b: Integer): TColor =
   TColor(r and 0xFF) or TColor(g and 0xFF) shl 8 or TColor(b and 0xFF) shl 16
@@ -42,9 +42,9 @@ proc RGB*(r, g, b: Integer): TColor =
 proc Rect*(left, top, right, bottom: Integer): TRect =
   TRect(Left: left, Top: top, Right: right, Bottom: bottom)
 
-## RandSeed from the time of day, as GetSystemTime gave it
+## RandSeed from the game's seed (the time of day, as GetSystemTime gave it, unless the peers agreed one)
 proc Randomize*() =
-  RandSeed = cast[int32](clock_day_ms())
+  RandSeed = cast[int32](randomize_seed())
 
 ## only the game's folder is searched, whatever the list of folders
 proc FileSearch*(name, dirList: string): string =

@@ -86,17 +86,17 @@ proc Random*(): Extended =
 {.passl: "-lm".}
 proc nearbyint(x: cdouble): cdouble {.importc, header: "<math.h>".}
 proc trunc(x: cdouble): cdouble {.importc, header: "<math.h>".}
-proc cos(x: cdouble): cdouble {.importc, header: "<math.h>".}
+proc freebsd_cos(x: cdouble): cdouble {.importc, cdecl.}
 
 proc Round*(x: Extended): Int64 = Int64(nearbyint(x))
 proc Trunc*(x: Extended): Int64 = Int64(x)
 proc Int*(x: Extended): Extended = trunc(x)
 
 ## fcos leaves an operand past 2^63 alone and flags it, which Delphi's
-## Cos turns into 0; within range libm may differ from the x87 in the last
-## bit before the result is stored as a Double
+## Cos turns into 0; within range the core's own cosine, the same bits on
+## every architecture (platform/emu/math.c)
 proc Cos*(x: Extended): Extended =
-  if abs(x) >= 9223372036854775808.0: 0.0 else: cos(x)
+  if abs(x) >= 9223372036854775808.0: 0.0 else: freebsd_cos(x)
 
 type EConvertError* = object of CatchableError
 

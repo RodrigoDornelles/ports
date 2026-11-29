@@ -355,13 +355,13 @@ void x86_rtl(uint32_t target)
         ST(0) = trunc(ST(0));
         return;
     case RTL_Cos: /* Cos: fcos leaves an operand past 2^63 flagged, which Cos makes 0 */
-        ST(0) = fabs(ST(0)) >= 9223372036854775808.0 ? 0.0 : cos(ST(0));
+        ST(0) = fabs(ST(0)) >= 9223372036854775808.0 ? 0.0 : freebsd_cos(ST(0));
         return;
     case RTL_Sin:
-        ST(0) = fabs(ST(0)) >= 9223372036854775808.0 ? 0.0 : sin(ST(0));
+        ST(0) = fabs(ST(0)) >= 9223372036854775808.0 ? 0.0 : freebsd_sin(ST(0));
         return;
-    case RTL_Randomize: /* the ms of the day */
-        RandSeed = (int32_t)clock_day_ms();
+    case RTL_Randomize: /* the seed of the game */
+        RandSeed = (int32_t)randomize_seed();
         return;
     case RTL_FileSearch: { /* FileSearch(Name, DirList): the name if the game's folder has it */
         uint32_t n;

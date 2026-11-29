@@ -22,7 +22,7 @@ var
 map(0x4bf000, addr bss, bss.len)
 
 proc chavesarena_vcl() {.importc, cdecl.}
-proc clock_day_ms(): uint32 {.importc, cdecl.}
+proc randomize_seed(): uint32 {.importc, cdecl.}
 proc x86_clock(ms: uint32) {.importc, cdecl.}
 
 ## an event of the form as Delphi called it: Self in eax, then edx and
@@ -41,7 +41,7 @@ proc chavesarena_create() {.exportc, cdecl.} =
   zeroMem(addr bss, bss.len)
   copySections()
   interval = 25
-  clock = clock_day_ms()
+  clock = randomize_seed() mod 86400000'u32
   chavesarena_vcl()
   x86ca_lifted()
   wr32(form1, form)

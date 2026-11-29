@@ -85,11 +85,23 @@ const char *gamba_save_dir(void)
     return dir;
 }
 
-uint32_t clock_day_ms(void)
+static uint32_t seed;
+static bool seeded;
+
+void randomize_seed_set(uint32_t s)
 {
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-    return (uint32_t)(tv.tv_sec % 86400) * 1000 + (uint32_t)(tv.tv_usec / 1000);
+    seed = s;
+    seeded = true;
+}
+
+uint32_t randomize_seed(void)
+{
+    if (!seeded) {
+        struct timeval tv;
+        gettimeofday(&tv, NULL);
+        randomize_seed_set((uint32_t)(tv.tv_sec % 86400) * 1000 + (uint32_t)(tv.tv_usec / 1000));
+    }
+    return seed;
 }
 
 unsigned retro_api_version(void) { return RETRO_API_VERSION; }
@@ -154,6 +166,7 @@ void retro_reset(void) { }
 
 void retro_unload_game(void)
 {
+    seeded = false;
     if (game)
         game->unload();
     game = NULL;

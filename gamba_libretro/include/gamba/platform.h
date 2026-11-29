@@ -84,5 +84,13 @@ void config_clear(void);
 bool config_save(void);
 void config_close(void);
 
-/* milliseconds since midnight, UTC, as Randomize took them */
-uint32_t clock_day_ms(void);
+/* the seed of every random the games draw (Randomize) and the ms of the day
+ * their clocks start at: the time of the day, as Randomize took it, unless
+ * one was set (netplay's handshake gives the peers one, before the game
+ * loads); the next game loaded takes the time again */
+uint32_t randomize_seed(void);
+void randomize_seed_set(uint32_t seed);
+
+/* Sin and Cos the same on every architecture (platform/emu/math.c) */
+double freebsd_sin(double x);
+double freebsd_cos(double x);

@@ -145,7 +145,10 @@ endif()
 target_include_directories(gamba_libretro PRIVATE "${GAMBA_DIR}/include" "${GAMBA_INCLUDE_GENERATED}")
 target_include_directories(gamba_libretro SYSTEM PRIVATE "${GAMBA_LIBRETRO_DIR}" "${GAMBA_STB_DIR}")
 target_compile_definitions(gamba_libretro PRIVATE _DEFAULT_SOURCE)
-target_compile_options(gamba_libretro PRIVATE -Wall -Wextra -fwrapv)
+# -ffp-contract=off: no fused multiply-add where the compiler finds one, which
+# only some architectures have, so the floats come out the same on all
+target_compile_options(gamba_libretro PRIVATE -Wall -Wextra -fwrapv -ffp-contract=off)
+target_compile_options(gamba_game PRIVATE -ffp-contract=off)
 target_link_libraries(gamba_libretro PRIVATE gamba_game gamba_unrar m ${CMAKE_DL_LIBS})
 set_target_properties(gamba_libretro PROPERTIES
     C_EXTENSIONS OFF
