@@ -33,7 +33,7 @@ typedef struct {
     int (*frame)(const uint16_t held[2], const uint16_t pressed[2]);
 } gamba_game_t;
 
-extern const gamba_game_t streetchaves_game, madrugaworld_game, chavesarena_game;
+extern const gamba_game_t streetchaves_game, madrugaworld_game, chavesarena_game, madrugahome_game;
 
 /* library/gamba.nim, every game's Nim */
 void gamba_NimMain(void);

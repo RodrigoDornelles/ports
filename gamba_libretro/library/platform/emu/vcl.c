@@ -73,7 +73,7 @@ static int language = 1;
 static struct {
     uint32_t pen, brush, font;
     bool hollow;
-    int font_size;
+    int font_size, pen_x, pen_y;
 } canvases[CANVAS_COUNT];
 
 static struct {
@@ -366,6 +366,35 @@ bool vcl_call(uint32_t target)
         return true;
     case VCL_FontColor:
         canvases[c].font = r[X86_EDX];
+        return true;
+    case VCL_MoveTo:
+        canvases[c].pen_x = (int32_t)r[X86_EDX];
+        canvases[c].pen_y = (int32_t)r[X86_ECX];
+        return true;
+    case VCL_LineTo: { /* Canvas.LineTo(X, Y) with the pen, its last point left out */
+        int x = canvases[c].pen_x, y = canvases[c].pen_y, x1 = (int32_t)r[X86_EDX], y1 = (int32_t)r[X86_ECX];
+        int dx = abs(x1 - x), dy = -abs(y1 - y), sx = x < x1 ? 1 : -1, sy = y < y1 ? 1 : -1, err = dx + dy;
+        while (x != x1 || y != y1) {
+            if (img)
+                image_set_pixel(img, x, y, canvases[c].pen);
+            else
+                canvas_fill_rect(dx_screen(), x, y, x + 1, y + 1, canvases[c].pen);
+            int e2 = 2 * err;
+            if (e2 >= dy) {
+                err += dy;
+                x += sx;
+            }
+            if (e2 <= dx) {
+                err += dx;
+                y += sy;
+            }
+        }
+        canvases[c].pen_x = x1;
+        canvases[c].pen_y = y1;
+        return true;
+    }
+    case VCL_DXDrawOptions: /* the display it sets is the frontend's */
+    case VCL_DXDrawInitialize:
         return true;
     case VCL_Ellipse: /* Canvas.Ellipse(X1, Y1, X2, Y2) */
         canvas_ellipse(dx_screen(), (int32_t)r[X86_EDX], (int32_t)r[X86_ECX], (int32_t)arg(1), (int32_t)arg(0),

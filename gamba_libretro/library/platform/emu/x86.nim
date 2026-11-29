@@ -19,6 +19,27 @@ proc x86_map(base: uint32, mem: pointer, size: uint32) {.importc, header: "gamba
 ## the bytes of the code's address base..base+size are mem's
 proc map*(base: uint32, mem: pointer, size: int) = x86_map(base, mem, uint32(size))
 
+var sections: array[2, seq[byte]]
+
+proc gamba_exe(size: var csize_t): ptr UncheckedArray[byte] {.importc, cdecl.}
+
+## CODE and DATA as the exe has them, as large as they are in memory (the
+## code reads tables Delphi left between its functions)
+proc copySections*() =
+  var size: csize_t
+  let exe = gamba_exe(size)
+  proc u32(o: int): uint32 = cast[ptr uint32](addr exe[o])[]
+  let nt = int(u32(0x3c))
+  let first = nt + 24 + int(cast[ptr uint16](addr exe[nt + 20])[])
+  for s in 0 .. 1:
+    let h = first + 40 * s
+    let vsize = int(u32(h + 8))
+    let raw = int(u32(h + 20))
+    let len = min(int(u32(h + 16)), vsize)
+    sections[s] = newSeq[byte]((vsize + 0xfff) and not 0xfff)
+    if raw + len <= int(size): copyMem(addr sections[s][0], addr exe[raw], len)
+    map(0x400000'u32 + u32(h + 12), addr sections[s][0], sections[s].len)
+
 proc rd32*(a: uint32): uint32 {.importc, header: "gamba/x86.h".}
 proc wr32*(a, v: uint32) {.importc, header: "gamba/x86.h".}
 proc wr8*(a, v: uint32) {.importc, header: "gamba/x86.h".}

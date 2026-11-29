@@ -1,8 +1,8 @@
 # CyberGamba core for Libretro
 
-> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004), Madruga World (2003) and Chaves Arena (2006) play; Madruga World without its MIDI music yet, Chaves Arena only with a frontend that gives OpenGL ES 2.0.
+> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004), Madruga World (2003), Madruga Goes Home (2004) and Chaves Arena (2006) play; Madruga World without its MIDI music yet, Chaves Arena only with a frontend that gives OpenGL ES 2.0.
 
-Load the game's exe (`Chaves.exe`, `Madrugaworld.exe`, `ChavesArena.exe`) from its folder, or a `.zip` or `.rar` (RAR 1.5 to 5, through [dmc_unrar](https://github.com/DrMcCoy/dmc_unrar), GPL-2.0-or-later) holding that folder. The core reads the pictures and waves of the folders and of the exe itself; nothing of the game is in this repository.
+Load the game's exe (`Chaves.exe`, `Madrugaworld.exe`, `MadrugaHome.exe`, `ChavesArena.exe`) from its folder, or a `.zip` or `.rar` (RAR 1.5 to 5, through [dmc_unrar](https://github.com/DrMcCoy/dmc_unrar), GPL-2.0-or-later) holding that folder. The core reads the pictures and waves of the folders and of the exe itself; nothing of the game is in this repository.
 
 ## Layout
 
@@ -53,6 +53,17 @@ Chaves Arena (`library/game/chavesarena/`, lifted as `x86ca_<function>.c`) is du
 dump ChavesArena.exe library/game/chavesarena/assembly/dump.tar.xz 464328-4bc70c \
   4b9a84-4b9b00=GLInit 4b9b00-4b9b80=Draw 4bad7c-4badd0=FormCreate 4bb144-4bb190=FormKeyDown 4bc4cc-4bc520=DXTimer1Timer \
   468bcc-468bcd=init468bcc 46f488-46f489=init46f488 ... (every game unit's initialization, from the exe's init table)
+```
+
+Madruga Goes Home (`library/game/madrugahome/`, lifted as `x86mh_<function>.c`) is the same kind: every method of its TForm1 dumped, its routines' addresses found in the exe by matching the bytes of the ones the other games name (`symbols`), its CODE and DATA mapped as the exe has them (`copySections` in `x86.nim`, for the tables Delphi left between functions):
+
+```
+dump MadrugaHome.exe library/game/madrugahome/assembly/dump.tar.xz \
+  458d44-458dc0=linha 458dc0-458e70=retangulo 458e70-458eec=barra 458eec-458f78=barraredonda \
+  458f78-458ffc=circulopintado 458ffc-4591b0=texto 4591b0-4591dc=madrugacontato 4591dc-4599e4=mover \
+  4599e4-459c44=criaobjeto 459c44-459c80=objetocontato 459c80-45b08c=desenhaobjetos 45b08c-45b248=criaefeito \
+  45b248-45b648=desenhaefeito 45b648-45c5bc=criacenario 45c5bc-45c83c=carregamusica 45c83c-45cb24=FormCreate \
+  45cb24-461524=DXTimer1Timer 461524-461800=FormKeyDown
 ```
 
 Building with `-DX86_TRACE` makes the lifted code keep where it is, for `x86: ...` failures to say at which original instruction.

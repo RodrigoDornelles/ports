@@ -582,6 +582,25 @@ void x86_rtl(uint32_t target)
         wr8(r[X86_EAX], n);
         return;
     }
+    case RTL_PStrNCat: { /* ShortString := ShortString + ShortString, up to cl characters */
+        uint32_t have = rd8(r[X86_EAX]), n = rd8(r[X86_EDX]), max = r[X86_ECX] & 0xff;
+        if (have + n > max) {
+            if (max <= have)
+                return;
+            n = max - have;
+        }
+        for (uint32_t i = 1; i <= n; i++)
+            wr8(r[X86_EAX] + have + i, rd8(r[X86_EDX] + i));
+        wr8(r[X86_EAX], have + n);
+        return;
+    }
+    case RTL_PStrCmp: { /* the flags of comparing cl... ecx bytes */
+        int order = 0;
+        for (uint32_t i = 0; !order && i < r[X86_ECX]; i++)
+            order = (int)rd8(r[X86_EAX] + i) - (int)rd8(r[X86_EDX] + i);
+        set_flags(FLAG_SUB, order > 0, order < 0, order != 0, 32);
+        return;
+    }
     case RTL_GetRValue: return;
     case RTL_GetGValue: r[X86_EAX] >>= 8; return;
     case RTL_GetBValue: r[X86_EAX] >>= 16; return;

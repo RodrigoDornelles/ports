@@ -61,6 +61,7 @@ enum {
     RTL_ResetText, RTL_LStrToString, RTL_PStrNCpy, RTL_TimeToStr, RTL_DecodeTime, RTL_EncodeTime,
     RTL_RewriteText, VCL_FormCanvas, VCL_WaveVolume, VCL_ScreenWidth, VCL_ScreenHeight,
     VCL_SetColor, VCL_WaveLooped, VCL_WaveLoadFile, VCL_Handle, VCL_CollectionAdd,
+    RTL_PStrNCat, RTL_PStrCmp, VCL_MoveTo, VCL_LineTo, VCL_DXDrawOptions, VCL_DXDrawInitialize,
     GLTEXTURE_LoadTexture,
     /* what the exe imports, named dll!function in the symbols */
     OPENGL_glEnable, OPENGL_glDisable, OPENGL_glAlphaFunc, OPENGL_glBegin, OPENGL_glEnd,

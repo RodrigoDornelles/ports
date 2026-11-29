@@ -17,13 +17,11 @@ const
 
 var
   bss: array[0x7a6000 - 0x4bf000, byte]
-  sections: array[2, seq[byte]]
   interval: cint = 25
   clock: uint32
 map(0x4bf000, addr bss, bss.len)
 
 proc chavesarena_vcl() {.importc, cdecl.}
-proc gamba_exe(size: var csize_t): ptr UncheckedArray[byte] {.importc, cdecl.}
 proc clock_day_ms(): uint32 {.importc, cdecl.}
 proc x86_clock(ms: uint32) {.importc, cdecl.}
 
@@ -38,22 +36,6 @@ proc evento(fn: proc () {.cdecl.}, d, c: uint32, pilha: varargs[uint32]) =
   edx[] = d
   ecx[] = c
   discard call(fn)
-
-## CODE and DATA as the exe has them, as large as they are in memory
-proc copySections() =
-  var size: csize_t
-  let exe = gamba_exe(size)
-  proc u32(o: int): uint32 = cast[ptr uint32](addr exe[o])[]
-  let nt = int(u32(0x3c))
-  let first = nt + 24 + int(cast[ptr uint16](addr exe[nt + 20])[])
-  for s in 0 .. 1:
-    let h = first + 40 * s
-    let vsize = int(u32(h + 8))
-    let raw = int(u32(h + 20))
-    let len = min(int(u32(h + 16)), vsize)
-    sections[s] = newSeq[byte]((vsize + 0xfff) and not 0xfff)
-    if raw + len <= int(size): copyMem(addr sections[s][0], addr exe[raw], len)
-    map(0x400000'u32 + u32(h + 12), addr sections[s][0], sections[s].len)
 
 proc chavesarena_create() {.exportc, cdecl.} =
   zeroMem(addr bss, bss.len)
