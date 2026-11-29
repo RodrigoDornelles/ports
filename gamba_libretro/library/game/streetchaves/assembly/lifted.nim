@@ -3,7 +3,7 @@
 ## out, with the methods already ported taking their calls back.
 
 import ../../../platform/emu/[pascal, x86], ../../../platform/delphix/delphix
-import ../unit/[chavesvar, chavescentrox], x86sc
+import ../unit/[chavesvar, chavestexto, chavescentrox], x86sc
 
 proc int32(v: uint32): Integer = Integer(cast[int32](v))
 
@@ -47,6 +47,13 @@ proc hookCriarecorde() {.cdecl.} =
 proc hookOrdenarecordista() {.cdecl.} =
   ordenarecordista()
 
+## ChavesTexto's procedure: the language the memos are filled in, which the
+## lifted code reads them in too
+proc hookCarregarTexto() {.cdecl.} =
+  CarregarTexto(Byte(eax[] and 0xff))
+  vcl_language(cint(eax[] and 0xff))
+  drop(20)
+
 const
   form = 0x50000000'u32
   frame = 0x10f000'u32  ## DXTimer1Timer's ebp; its locals down to ebp-520h
@@ -54,6 +61,7 @@ const
 proc streetchaves_vcl() {.importc, cdecl.}
 
 proc criar*() =
+  copySections()
   streetchaves_vcl()
   hook(0x48e444, hookBarra)
   hook(0x48e4c0, hookRetangulo)
@@ -66,6 +74,7 @@ proc criar*() =
   hook(0x499ea4, hookCriaadversario)
   hook(0x4914bc, hookCriarecorde)
   hook(0x491550, hookOrdenarecordista)
+  hook(0x4625a8, hookCarregarTexto)
   x86sc_lifted()
 
 ## a path of the lifted code not done yet: back to the opening, records and

@@ -5,7 +5,9 @@
  *
  * Two players, a pad each, the arrows and four buttons: B light punch, A
  * light kick, X strong punch, Y strong kick; out of the fight A or B
- * confirm and X or Y go back (streetchaves_back). SELECT puts a coin in
+ * confirm and X or Y go back (streetchaves_back), and on the opening L opens
+ * the settings and R the keys (F1 and F2); in the fight L shows the moves (G)
+ * and R pauses (P). SELECT puts a coin in
  * and START starts its player, which needs one; with gamba-arcade disabled
  * START puts it in (streetchaves_start) and starts where a player may
  * enter. */
@@ -63,6 +65,15 @@ static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_P
         }
         if (arcade && GAMBA_PRESSED(pressed[p], SELECT))
             keys[count++] = '5';
+        int tela = streetchaves_tela();
+        if (GAMBA_PRESSED(pressed[p], L) && (tela == 1 || tela == 2))
+            keys[count++] = 0x70; /* F1: the settings, in and out */
+        else if (GAMBA_PRESSED(pressed[p], L) && tela == 7)
+            keys[count++] = 'G'; /* the moves, pausing */
+        if (GAMBA_PRESSED(pressed[p], R) && (tela == 1 || tela == 3))
+            keys[count++] = 0x71; /* F2: the keys, in and out */
+        else if (GAMBA_PRESSED(pressed[p], R))
+            keys[count++] = 'P'; /* the pause */
         if (menu && (GAMBA_PRESSED(pressed[p], X) || GAMBA_PRESSED(pressed[p], Y)) && streetchaves_back())
             keys[count++] = (uint16_t)streetchaves_back();
     }

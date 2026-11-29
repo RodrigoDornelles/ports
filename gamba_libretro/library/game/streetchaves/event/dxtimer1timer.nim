@@ -1,8 +1,7 @@
 ## DXTimer1Timer, the game's frame: each screen is an if on tela, one after
 ## the other, lifted from the exe (assembly/lifted.nim), so a screen that hands
 ## over to the next lets it run in the same frame; then what is drawn over every
-## screen, and the input of the frame kept for the next. The settings (tela 2
-## and 3) are not done yet.
+## screen, and the input of the frame kept for the next.
 ##
 ## Screens of ours go among them (novatela): each has a number from 13 on, what
 ## tela holds while it runs, and the original screen it goes in front of.
@@ -11,10 +10,6 @@ import ../../../platform/emu/pascal, ../../../platform/delphix/delphix
 import ../unit/[chavesvar, chavestexto, chavescentrox], ../assembly/lifted
 
 proc linha(i: Integer): string = $Lines(MemoTexto, i)
-
-proc naoportada() =
-  barra(0, 0, 400, 300, RGB(0, 0, 0))
-  texto(200, 140, "tela " & $tela & " ainda nao portada", 'c', 10, RGB(255, 255, 255))
 
 ## over every screen but the settings
 proc sobreposicao() =
@@ -101,7 +96,7 @@ proc DXTimer1Timer*() =
   for n in 0 .. 12:
     if tela == n:
       let antes = tela
-      if n in [2, 3]: naoportada() else: lifted.levantada(n)
+      lifted.levantada(n)
       if tela != antes: desviar()
   for t in novas:
     if tela == t.numero:
