@@ -13,8 +13,8 @@
  * the hash that says the two still agree. The frontend only carries packets:
  * it stops keeping the pads together itself while the interface is set. */
 
-#define GAMBA_PROTOCOL "gamba-1"
-#define GAMBA_VERSION "0.1"
+#define GAMBA_PROTOCOL "gamba-2"
+#define GAMBA_VERSION "0.2"
 #define GAMBA_CORE "CyberGamba"
 
 /* what a frame is, by mp_step: the game's as ever, a frame with the pads the
@@ -36,7 +36,13 @@ void lobby_host(const char *game, bool listed, const char *relay, unsigned playe
 void lobby_join(const char *host, uint16_t port, const char *session);
 void lobby_leave(void);
 bool lobby_browser(void);
-void lobby_draw(const char *title, const char *body, int selected, const char *footer);
+void lobby_begin(void);
+void lobby_text(int x, int y, int size, uint32_t color, const char *text, int align);
+int lobby_text_width(int size, const char *text);
+void lobby_box(int l, int t, int r, int b, uint32_t color, bool fill);
+void lobby_arrows(int x, int y);
+void lobby_denied(void);
+void lobby_mix(int16_t *out, size_t frames);
 const char *gamba_net_game_name(void);
 int gamba_net_players(void);
 const char *gamba_net_version(void);
@@ -67,6 +73,7 @@ bool gamba_net_load(const uint8_t *data, size_t size, int level, int arcade);
 uint32_t gamba_net_hash(void);
 void gamba_net_prepare(int level, int arcade);
 void gamba_net_end(void);
+bool gamba_net_over(void);
 void gamba_net_log(const char *text);
 int gamba_net_game(void);
 int gamba_net_level(void);

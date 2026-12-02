@@ -39,6 +39,9 @@ typedef struct {
      * where they all are in, at the fighter selection, with their coins */
     int players;
     void (*netgame)(void);
+    /* whether the match that began is over, asked of the host after each
+     * frame: the fight ended, the players back in the room; NULL, never */
+    bool (*netover)(void);
     /* a frame: each pad's buttons held, and those pressed since the last
      * (RETRO_DEVICE_ID_JOYPAD_* bits); the ms it lasts */
     int (*frame)(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_PADS]);

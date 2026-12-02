@@ -276,12 +276,14 @@ static void run_frame(const uint16_t pads[GAMBA_PADS], const uint16_t pressed[GA
     audio_batch_cb(audio, frames);
 }
 
-/* no frame of the game: what it drew last (the lobby's menu, if it is up) and silence */
+/* no frame of the game: what it drew last (the lobby's menu, if it is up) and its sounds, silence if none */
 static void still_frame(void)
 {
     present();
-    static int16_t silence[2 * (DX_RATE / 10)];
-    audio_batch_cb(silence, audio_frames());
+    static int16_t audio[2 * (DX_RATE / 10)];
+    size_t frames = audio_frames();
+    lobby_mix(audio, frames);
+    audio_batch_cb(audio, frames);
 }
 
 /* no frame of the game: what it drew last, with what the session says over it, and silence */
@@ -467,6 +469,12 @@ void gamba_net_prepare(int level, int arcade)
     if (game->configure)
         game->configure();
     game->netgame();
+}
+
+/* whether the game says the match is over */
+bool gamba_net_over(void)
+{
+    return game && game->netover && game->netover();
 }
 
 /* the session is over: the machine's own levels and coins again */

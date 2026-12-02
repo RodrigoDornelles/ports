@@ -1,17 +1,18 @@
 ## The lobby's menus, when the frontend is one that has rooms (lobby.c): the
-## first screen of the game, Local play, Create room and Rooms, drawn by the
-## core over the game's screen, which does not run while one is up. Creating
-## a room asks the frontend to host it (listed in the lobby or not, through a
-## relay or, in the browser, straight); the list is the lobby's, of the
-## rooms of this core; joining one asks the frontend to connect, and from
-## there the session (session.nim) goes as it does under RetroArch's own
-## Netplay menu. A session that ends brings the menu back.
+## first screen of the game, Local play, Create match and Find match, drawn by
+## the core over the game's screen, which does not run while one is up.
+## Creating a match asks the frontend to host it (listed in the lobby, through
+## a relay or, in the browser, straight); the list is the lobby's, of the
+## rooms of this core; joining one asks the frontend to connect. Both then
+## wait in the room (session.nim): the guest marks itself ready, the host
+## starts the match when it is, or sends the guest away. The room comes back
+## when the fight is over, and a session that ends brings the menu back.
 
 import std/[json, strutils]
 import session
 
 type
-  Screen = enum Hidden, Main, Create, Rooms, Joining, Waiting, Notice
+  Screen = enum Hidden, Main, Rooms, Joining, Creating, Lobby, Notice
   Status = enum Ok, OtherGame, OtherVersion, Password
   Room = object
     nick, game, version, host, session, server: string
@@ -24,8 +25,7 @@ const
   LobbyFailed = 3
   Relayed = 3              ## host_method of a room through a relay
   Handles = ["", "saopaulo", "nyc", "madrid", "singapore"]
-  Names = ["OFF", "SAO PAULO", "NEW YORK", "MADRID", "SINGAPORE"]
-  Visible = 7              ## rooms on the screen
+  Visible = 4              ## rooms on the screen
   Patience = 12000'u32     ## ms to be in a room we asked to host or join
 
   PadB = 0                 ## bits of the pad (RETRO_DEVICE_ID_JOYPAD_*)
@@ -45,7 +45,12 @@ proc lobby_host(game: cstring, listed: bool, relay: cstring, players: cuint) {.i
 proc lobby_join(host: cstring, port: uint16, session: cstring) {.importc, cdecl.}
 proc lobby_leave() {.importc, cdecl.}
 proc lobby_browser(): bool {.importc, cdecl.}
-proc lobby_draw(title, body: cstring, selected: cint, footer: cstring) {.importc, cdecl.}
+proc lobby_begin() {.importc, cdecl.}
+proc lobby_text(x, y, size: cint, color: uint32, text: cstring, align: cint) {.importc, cdecl.}
+proc lobby_text_width(size: cint, text: cstring): cint {.importc, cdecl.}
+proc lobby_box(l, t, r, b: cint, color: uint32, fill: bool) {.importc, cdecl.}
+proc lobby_arrows(x, y: cint) {.importc, cdecl.}
+proc lobby_denied() {.importc, cdecl.}
 proc gamba_net_game_name(): cstring {.importc, cdecl.}
 proc gamba_net_players(): cint {.importc, cdecl.}
 proc gamba_net_version(): cstring {.importc, cdecl.}
@@ -57,13 +62,11 @@ var
   screen = Hidden
   cursor = 0
   before: uint16
-  listed = true
   relay = 1                 ## in Handles: Sao Paulo, none in the browser
   rooms: seq[Room]
   fetched = false           ## the list asked for, not yet read
   failed = false
-  hosting = false           ## a room of ours was asked for
-  inRoom = false            ## the session has been up since the menu went away
+  member = false            ## in a session of ours, the room or the match
   since: uint32
   notice: string
 
@@ -90,7 +93,7 @@ proc flag(n: JsonNode, key: string): bool =
 proc where(r: Room, country: string): string =
   if r.session == "":
     return if country == "": "DIRECT" else: country.toUpperAscii
-  for (prefix, name) in [("southamerica-east1.", "SAO PAULO"), ("us-east1.", "NEW YORK"),
+  for (prefix, name) in [("southamerica-east1.", "S\xC3O PAULO"), ("us-east1.", "NEW YORK"),
       ("europe-west1.", "MADRID"), ("asia-southeast1.", "SINGAPORE")]:
     if r.host.toLowerAscii.startsWith(prefix): return name
   r.host.split('.')[0]
@@ -130,9 +133,60 @@ proc lobby_boot() {.exportc, cdecl.} =
   screen = if enabled: Main else: Hidden
   cursor = 0
   if lobby_browser(): relay = 0
+  setRooms(enabled)
 
-proc show(title: string, lines: seq[string], selected: int, footer: string) =
-  lobby_draw(cstring(title), cstring(lines.join("\n")), cint(selected), cstring(footer))
+## Blocked is chosen but cannot be pressed, Inert is not chosen and cannot
+type Look = enum Idle, Chosen, Inert, Blocked
+
+var tick = 0              ## frames of the menu, for the pulse of what is chosen
+
+func rgb(r, g, b: int): uint32 = uint32(r or g shl 8 or b shl 16)
+
+## the chosen one pulses as the resolution screen's does
+proc pulse(): uint32 =
+  let v = if tick <= 5: 255 elif tick <= 10: 225 else: 195
+  rgb(v, v, v)
+
+## the same pulse in red, for what is chosen and cannot be pressed
+proc pulseRed(): uint32 =
+  let v = if tick <= 5: 255 elif tick <= 10: 225 else: 195
+  rgb(v, 60, 60)
+
+proc look(chosen, allowed: bool): Look =
+  if allowed: (if chosen: Chosen else: Idle) else: (if chosen: Blocked else: Inert)
+
+proc begin() =
+  lobby_begin()
+  tick = (tick + 1) mod 16
+
+## text at x, which it starts (0), is centered on (1) or ends at (2)
+proc text(x, y, size: int, color: uint32, s: string, align = 1) =
+  lobby_text(cint(x), cint(y), cint(size), color, cstring(s), cint(align))
+
+proc framed(l, t, r, b: int, color: uint32) =
+  lobby_box(cint(l), cint(t), cint(r), cint(b), color, false)
+
+## a button centered on x, as wide as its label unless a width is given
+proc button(x, y: int, label: string, look: Look, width = 0) =
+  let half = if width > 0: width div 2 else: int(lobby_text_width(10, cstring(label))) div 2 + 14
+  let color = case look
+    of Chosen: pulse()
+    of Idle: rgb(150, 150, 150)
+    of Inert: rgb(70, 70, 70)
+    of Blocked: pulseRed()
+  framed(x - half, y - 5, x + half, y + 21, color)
+  text(x, y, 10, color, label)
+
+## the keys, at the bottom: up and down with the game's arrows, or left and right
+proc hint(vertical: bool) =
+  let words = if vertical: "- SELECIONA   Z - CONFIRMA" else: "< >  SELECIONA   Z - CONFIRMA"
+  let width = int(lobby_text_width(7, cstring(words))) + (if vertical: 35 else: 0)
+  let x = 200 - width div 2
+  if vertical:
+    lobby_arrows(cint(x), 268)
+    text(x + 35, 270, 7, rgb(160, 160, 160), words, 0)
+  else:
+    text(x, 270, 7, rgb(160, 160, 160), words, 0)
 
 proc go(to: Screen) =
   screen = to
@@ -143,14 +197,32 @@ proc say(text: string) =
   notice = text
   go Notice
 
-proc roomLine(r: Room): string =
-  let note =
-    case r.status
-    of Ok: ""
-    of OtherGame: "  - jogo nao suportado (" & r.game & ")"
-    of OtherVersion: "  - outra versao"
-    of Password: "  - com senha"
-  r.nick & "  " & r.server & "  " & $r.players & note
+proc refresh() =
+  fetched = false
+  failed = false
+  rooms.setLen 0
+  var json: cstring
+  var size: csize_t
+  discard lobby_list(true, json, size)
+
+## the session is over: why, and the menu again
+proc ended() =
+  member = false
+  lobby_leave()
+  say(if sessionWhy() != "": sessionWhy().toUpperAscii else: "A PARTIDA TERMINOU")
+
+## what a room says on the right: where it is played from and how many are in, or why not to join
+## the room, with its main button chosen: START for the host, READY for the guest
+proc enterLobby() =
+  go Lobby
+  cursor = if isHost(): 2 else: 1
+
+proc roomNote(r: Room): string =
+  case r.status
+  of Ok: r.server & "  " & $r.players & "/2"
+  of OtherGame: "OUTRO JOGO"
+  of OtherVersion: "OUTRA VERS\xC3O"
+  of Password: "COM SENHA"
 
 proc menu(raw: uint16): bool =
   let pressed = raw and not before
@@ -160,26 +232,29 @@ proc menu(raw: uint16): bool =
   let back = hit(PadX) or hit(PadY) or hit(Select)
   let step = int(hit(Down)) - int(hit(Up))
 
-  # the session and the menu: it comes up again when a session ends, or a room is not made
+  roomService()
+
+  # the session and the menu: the room comes up when one is there, the menu again when the session ends
   case screen
   of Hidden:
-    if inSession(): inRoom = true
-    elif hosting and hostWaiting():
-      go Waiting
-    elif inRoom and sessionOff():
-      inRoom = false
-      hosting = false
-      go Main
-    else:
-      return false
-  of Waiting, Joining:
-    if inSession():
-      inRoom = true
+    if inLobby() or hostWaiting(): enterLobby()
+    elif member and sessionOff(): ended()
+    else: return false
+  of Creating, Joining:
+    if inLobby() or hostWaiting():
+      member = true
+      enterLobby()
+    elif screen == Joining and sessionOff() and sessionWhy() != "":
+      lobby_leave()
+      say(sessionWhy().toUpperAscii)
+    elif sessionOff() and mp_now_ms() - since > Patience:
+      lobby_leave()
+      say(if screen == Creating: "N\xC3O FOI POSS\xCDVEL CRIAR A PARTIDA" else: "N\xC3O FOI POSS\xCDVEL ENTRAR NA PARTIDA")
+  of Lobby:
+    if inMatch():
       screen = Hidden
       return false
-    if sessionOff() and mp_now_ms() - since > Patience:
-      hosting = false
-      say(if screen == Waiting: "Nao foi possivel criar a sala" else: "Nao foi possivel entrar na sala")
+    elif sessionOff(): ended()
   else: discard
 
   case screen
@@ -189,34 +264,14 @@ proc menu(raw: uint16): bool =
     if confirm:
       case cursor
       of 0: screen = Hidden
-      of 1: go Create
-      else:
-        fetched = false
-        failed = false
-        rooms.setLen 0
-        var json: cstring
-        var size: csize_t
-        discard lobby_list(true, json, size)
-        go Rooms
-    show("Street Chaves - Online", @["Jogo local", "Criar sala", "Lista de salas"], cursor,
-      "Cima/Baixo escolhem   A confirma")
-  of Create:
-    let rows = if lobby_browser(): 2 else: 3
-    cursor = clamp(cursor + step, 0, rows - 1)
-    let row = if lobby_browser() and cursor == 1: 2 else: cursor   # no relay row in the browser
-    let side = int(hit(Right)) - int(hit(Left))
-    if row == 0 and (side != 0 or confirm): listed = not listed
-    if row == 1 and side != 0: relay = (relay + side + Handles.len) mod Handles.len
-    if row == 1 and confirm: relay = (relay + 1) mod Handles.len
-    if row == 2 and confirm:
-      hosting = true
-      lobby_host(gamba_net_game_name(), listed, cstring(Handles[relay]), cuint(max(2, gamba_net_players())))
-      go Waiting
-    if back: go Main
-    var lines = @["Sala publica: " & (if listed: "sim" else: "nao")]
-    if not lobby_browser(): lines.add "Relay: " & Names[relay]
-    lines.add "Criar sala"
-    show("Criar sala", lines, cursor, "Esq/Dir mudam   A confirma   X volta")
+      of 1:
+        lobby_host(gamba_net_game_name(), true, cstring(Handles[relay]), cuint(max(2, gamba_net_players())))
+        go Creating
+      else: refresh(); go Rooms
+    begin()
+    for k, label in ["JOGO LOCAL", "CRIAR PARTIDA", "BUSCAR PARTIDA"]:
+      button(200, 100 + 44 * k, label, if k == cursor: Chosen else: Idle, 200)
+    hint(true)
   of Rooms:
     var json: cstring
     var size: csize_t
@@ -226,38 +281,80 @@ proc menu(raw: uint16): bool =
       fetched = true
     elif state == LobbyFailed:
       failed = true
-    cursor = clamp(cursor + step, 0, max(0, rooms.len - 1))
-    if hit(Start):
-      fetched = false
-      failed = false
-      discard lobby_list(true, json, size)
-    if back: go Main
-    elif confirm and rooms.len > 0 and rooms[cursor].status == Ok:
-      let r = rooms[cursor]
+    # 0 and 1 are the buttons VOLTAR and ATUALIZAR, the rooms come after
+    cursor = clamp(cursor + step, 0, 1 + (if fetched: rooms.len else: 0))
+    if cursor < 2: cursor = clamp(cursor + int(hit(Right)) - int(hit(Left)), 0, 1)
+    if hit(Start): refresh()
+    if back or (confirm and cursor == 0): go Main
+    elif confirm and cursor == 1: refresh()
+    elif confirm and rooms[cursor - 2].status == Ok:
+      let r = rooms[cursor - 2]
       lobby_join(cstring(r.host), r.port, cstring(r.session))
       go Joining
-    var lines: seq[string]
-    let first = max(0, min(cursor - Visible + 1, rooms.len - Visible))
-    for k in first ..< min(rooms.len, first + Visible): lines.add roomLine(rooms[k])
-    if failed: lines = @["Nao foi possivel ler a lista"]
-    elif not fetched: lines = @["Carregando..."]
-    elif rooms.len == 0: lines = @["Nenhuma sala"]
-    show("Salas", lines, if rooms.len > 0 and fetched: cursor - first else: -1,
-      "A entra   START atualiza   X volta")
-  of Joining:
-    if back:
+    begin()
+    button(110, 45, "VOLTAR", if cursor == 0: Chosen else: Idle, 130)
+    button(290, 45, "ATUALIZAR", if cursor == 1: Chosen else: Idle, 130)
+    let room = cursor - 2
+    let first = max(0, min(room - Visible + 1, rooms.len - Visible))
+    for k in first ..< min(rooms.len, first + Visible):
+      let y = 100 + 38 * (k - first)
+      let r = rooms[k]
+      let color = if k == room: pulse() elif r.status == Ok: rgb(150, 150, 150) else: rgb(70, 70, 70)
+      framed(40, y - 7, 360, y + 25, color)
+      text(56, y + 2, 10, color, r.nick, 0)
+      text(344, y + 2, 10, color, roomNote(r), 2)
+    if failed: text(200, 140, 10, rgb(150, 150, 150), "N\xC3O FOI POSS\xCDVEL LER A LISTA")
+    elif not fetched: text(200, 140, 10, rgb(150, 150, 150), "CARREGANDO...")
+    elif rooms.len == 0: text(200, 140, 10, rgb(150, 150, 150), "NENHUMA PARTIDA")
+    hint(true)
+  of Joining, Creating:
+    if back or confirm:
       lobby_leave()
-      go Rooms
-    show("Entrando na sala", @["Conectando..."], -1, "X cancela")
-  of Waiting:
-    if back:
+      if screen == Joining: go Rooms else: go Main
+    begin()
+    text(200, 120, 10, rgb(255, 255, 255), if screen == Joining: "CONECTANDO..." else: "CRIANDO A PARTIDA...")
+    button(200, 195, "VOLTAR", Chosen)
+  of Lobby:
+    let host = isHost()
+    let guest = inLobby()
+    let ready = guestIsReady()
+    # the buttons: VOLTAR, the host's EXPULSAR and COME\xC7AR, or the guest's PRONTO
+    let buttons = if host: 3 else: 2
+    cursor = clamp(cursor + int(hit(Right)) - int(hit(Left)), 0, buttons - 1)
+    if back or (confirm and cursor == 0):
       lobby_leave()
-      hosting = false
+      member = false
       go Main
-    show("Sala criada", @["Aguardando o outro jogador..."], -1, "X cancela")
+    elif confirm:
+      if not host: markReady(not ready)
+      elif cursor == 1 and guest: kickGuest()
+      elif cursor == 2 and guest and ready: startMatch()
+      else: lobby_denied()
+    begin()
+    for p in 0 .. 1:
+      let x = 30 + 180 * p
+      let here = p == 0 or guest
+      let color = if not here: rgb(70, 70, 70) elif p == 0: rgb(100, 100, 255) else: rgb(255, 100, 100)
+      framed(x, 60, x + 160, 150, if p == 1 and ready: rgb(120, 255, 120) else: color)
+      text(x + 10, 66, 8, color, if p == 0: "1P" else: "2P", 0)
+      if here:
+        text(x + 80, 92, 12, rgb(255, 255, 255), if p == 0: hostName() else: guestName())
+        let status = if p == 0: "HOST" elif ready: "PRONTO" else: "N\xC3O PRONTO"
+        text(x + 80, 124, 9, if p == 1 and ready: rgb(120, 255, 120) else: rgb(150, 150, 150), status)
+      else:
+        text(x + 80, 100, 10, rgb(100, 100, 100), "AGUARDANDO...")
+    if host:
+      button(75, 195, "VOLTAR", if cursor == 0: Chosen else: Idle, 110)
+      button(200, 195, "EXPULSAR", look(cursor == 1, guest), 110)
+      button(325, 195, "COME\xC7AR", look(cursor == 2, guest and ready), 110)
+    else:
+      button(110, 195, "VOLTAR", if cursor == 0: Chosen else: Idle, 130)
+      button(290, 195, if ready: "CANCELAR" else: "PRONTO", if cursor == 1: Chosen else: Idle, 130)
+    hint(false)
   of Notice:
     if confirm or back or mp_now_ms() - since > 2500: go Main
-    show("Aviso", @[notice], -1, "")
+    begin()
+    text(200, 130, 10, rgb(255, 255, 255), notice)
   true
 
 proc lobby_frame(pad: uint16): bool {.exportc, cdecl.} =

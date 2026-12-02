@@ -32,3 +32,4 @@ int streetchaves_tela(void);
 int streetchaves_back(void);
 void streetchaves_state(void *s);
 void streetchaves_netgame(void);
+bool streetchaves_netover(void);

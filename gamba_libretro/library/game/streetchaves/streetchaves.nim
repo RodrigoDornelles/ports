@@ -77,8 +77,16 @@ proc streetchaves_state(s: pointer) {.exportc, cdecl.} =
       carregarcenario(cenario)
   state(s, idiomaCarregado)
 
+var luta: bool    ## the fight of the netgame has begun
+
+## the fight of the netgame is over: its screen is left, for the ladder's next, the ending or the continue
+proc streetchaves_netover(): bool {.exportc, cdecl.} =
+  if tela == 7: luta = true
+  luta and tela != 7
+
 ## a netgame: the game at the fighter selection with both people in, their coins put in
 proc streetchaves_netgame() {.exportc, cdecl.} =
+  luta = false
   jogador[1].jogando := 0
   jogador[2].jogando := 0
   tela := 1

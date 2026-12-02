@@ -100,5 +100,6 @@ const gamba_game_t streetchaves_game = {
     .state = state,
     .players = 2,
     .netgame = streetchaves_netgame,
+    .netover = streetchaves_netover,
     .frame = frame,
 };

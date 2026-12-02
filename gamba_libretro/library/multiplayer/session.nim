@@ -3,6 +3,11 @@
 ## pads for it are here, a pad sampled DELAY frames before it runs so that
 ## the network has that long to bring the other's.
 ##
+## With a lobby (the frontend has rooms, lobby.nim) the two wait first in the
+## room: each says it is there, the guest marks itself ready, and the host,
+## when it is, starts the match (or sends the guest away). When the fight is
+## over the host says so and both are back in the room.
+##
 ## The host (client id 0) says how the game starts: its levels and coins, the
 ## game put at the fighter selection, and then its whole state (state.c),
 ## which has the random seed in it, goes to the client in chunks; both then
@@ -20,11 +25,15 @@
 ##   SYNC    both: frame, hash
 ##   ASK     client to host: a resync, please
 ##   BYE     either: leaving
+##   ROSTER  host to client, the room: the two names, whether the guest is ready
+##   MARK    client to host: it is ready or not
+##   KICK    host to client: out
+##   OVER    host to client: the match is over, back to the room
 
 import std/os
 
 const
-  Protocol = 1'u8
+  Protocol = 2'u8
   Delay = 3'u32             ## frames a pad is sampled before it runs
   Ring = 64                 ## frames kept of each player's pads, more than any delay
   SyncEvery = 60'u32
@@ -33,9 +42,9 @@ const
   Wait = 6'u32              ## ms a frame waits for the other's pad before it is skipped
 
 type
-  Phase = enum Off, Alone, Greeting, Sending, Loading, Running, Asking
+  Phase = enum Off, Alone, Greeting, Lobby, Sending, Loading, Running, Asking
   PacketKind = enum
-    Hello = 1, Refuse, State, Chunk, Ready, Pad, Sync, Ask, Bye
+    Hello = 1, Refuse, State, Chunk, Ready, Pad, Sync, Ask, Bye, Roster, Mark, Kick, Over
 
 proc mp_send(to: uint16, buf: pointer, len: csize_t) {.importc, cdecl.}
 proc mp_poll_receive() {.importc, cdecl.}
@@ -50,6 +59,7 @@ proc gamba_net_level(): cint {.importc, cdecl.}
 proc gamba_net_arcade(): cint {.importc, cdecl.}
 proc gamba_net_username(): cstring {.importc, cdecl.}
 proc gamba_net_log(text: cstring) {.importc, cdecl.}
+proc gamba_net_over(): bool {.importc, cdecl.}
 proc c_free(p: pointer) {.importc: "free", header: "<stdlib.h>".}
 
 var
@@ -72,6 +82,11 @@ var
   chunks, got: int
   stateFrame: uint32
   stateLevel, stateCoins: cint
+  rooms: bool                            ## the frontend has a lobby: the session waits in its room
+  guestReady: bool
+  kicked: seq[string]                    ## the names the host sent away
+  why: string                            ## what ended the session
+  lastBeat: uint32                       ## when the room was last told
 
 proc put8(b: var seq[byte], v: uint8) = b.add v
 proc put16(b: var seq[byte], v: uint16) =
@@ -119,11 +134,18 @@ proc begin(at: uint32) =
   phase = Running
   heard = mp_now_ms()
 
-proc leave(why: string) =
-  gamba_net_log(cstring("ended: " & why))
+proc leave(reason: string) =
+  gamba_net_log(cstring("ended: " & reason))
   if phase != Off:
     gamba_net_end()
-  say = why
+  say = reason
+  why = reason
+  guestReady = false
+  if host:
+    taken = false
+    hello = false
+    linked = false
+    names[1] = ""
   phase = if host and phase != Off: Alone else: Off
 
 ## the state, to the client, in chunks of what a packet may hold
@@ -173,6 +195,31 @@ proc compare(f: uint32) =
     say = "Resincronizando..."
     heard = mp_now_ms()
 
+## the room, with the names and whether the guest is ready, which the host tells every second and when it changes
+proc sendRoster() =
+  var roster = packet(Roster)
+  roster.putText names[0]
+  roster.putText names[1]
+  roster.put8 uint8(guestReady)
+  send roster
+  lastBeat = mp_now_ms()
+
+proc sendMark() =
+  var mark = packet(Mark)
+  mark.put8 uint8(guestReady)
+  send mark
+  lastBeat = mp_now_ms()
+
+## the match is over: both in the room, nobody ready
+proc toLobby() =
+  gamba_net_log("the match is over, back in the room")
+  gamba_net_end()
+  phase = Lobby
+  guestReady = false
+  say = ""
+  heard = mp_now_ms()
+  lastBeat = 0
+
 proc mp_on_start(id: uint16) {.exportc, cdecl.} =
   taken = false
   hello = false
@@ -180,6 +227,10 @@ proc mp_on_start(id: uint16) {.exportc, cdecl.} =
   host = id == 0
   me = int(id)
   names[me] = $gamba_net_username()
+  names[1 - me] = ""
+  guestReady = false
+  kicked = @[]
+  why = ""
   other = if host: 1 else: 0
   phase = if host: Alone else: Greeting
   heard = mp_now_ms()
@@ -218,9 +269,16 @@ proc mp_on_disconnected(id: uint16) {.exportc, cdecl.} =
 proc mp_active(): bool {.exportc, cdecl.} = phase != Off
 
 ## where the session is, for the lobby's menus
-proc inSession*(): bool = phase notin {Off, Alone}
+proc setRooms*(on: bool) = rooms = on
+proc inMatch*(): bool = phase in {Sending, Loading, Running, Asking}
+proc inLobby*(): bool = phase == Lobby
 proc hostWaiting*(): bool = host and phase == Alone
 proc sessionOff*(): bool = phase == Off
+proc isHost*(): bool = host
+proc hostName*(): string = names[0]
+proc guestName*(): string = names[1]
+proc guestIsReady*(): bool = guestReady
+proc sessionWhy*(): string = why
 
 proc mp_frame(): uint32 {.exportc, cdecl.} = frame
 
@@ -239,17 +297,20 @@ proc mp_on_receive(buf: pointer, len: csize_t, id: uint16) {.exportc, cdecl.} =
     if not host or n < 4 or phase != Alone: return
     if taken and id != other: return
     taken = true
-    if b[1] != Protocol or int(b[2]) != int(gamba_net_game()):
+    let who = listen(b, 3, n)
+    if b[1] != Protocol or int(b[2]) != int(gamba_net_game()) or who in kicked:
       var no = packet(Refuse)
-      no.put8(if b[1] != Protocol: 1'u8 else: 2'u8)
+      no.put8(if b[1] != Protocol: 1'u8 elif who in kicked: 3'u8 else: 2'u8)
       send no
+      taken = false
       return
-    names[1] = listen(b, 3, n)
+    names[1] = who
     hello = true
     phase = Greeting
     frame = 0
   of Refuse:
-    leave(if n > 1 and b[1] == 1: "Versao do protocolo diferente" else: "Jogo diferente do host")
+    leave(if n > 1 and b[1] == 1: "Versao do protocolo diferente"
+      elif n > 1 and b[1] == 3: "Voce foi expulso da partida" else: "Jogo diferente do host")
     phase = Off
   of State:
     if host or n < 13: return
@@ -294,13 +355,74 @@ proc mp_on_receive(buf: pointer, len: csize_t, id: uint16) {.exportc, cdecl.} =
     if host and phase == Running: giveState(false)
   of Bye:
     leave("O outro jogador saiu")
+  of Roster:
+    if host or n < 3 or phase notin {Greeting, Lobby}: return
+    let second = 2 + int(b[1])
+    if second >= n: return
+    names[0] = listen(b, 1, n)
+    names[1] = listen(b, second, n)
+    if second + 1 + int(b[second]) >= n: return
+    guestReady = b[second + 1 + int(b[second])] == 1
+    if phase == Greeting:
+      phase = Lobby
+      say = ""
+  of Mark:
+    if host and phase == Lobby and n >= 2:
+      guestReady = b[1] == 1
+      sendRoster()
+  of Kick:
+    if not host and phase in {Greeting, Lobby}: leave("Voce foi expulso da partida")
+  of Over:
+    if not host and phase in {Loading, Running, Asking}: toLobby()
+
+## the room of the lobby's menu, a frame at a time: the packets, the greeting,
+## the news of each side every second, and the patience with the other
+proc roomService*() =
+  if not rooms or phase notin {Greeting, Lobby}: return
+  mp_poll_receive()
+  if phase == Greeting:
+    if host and hello and linked:
+      phase = Lobby
+      guestReady = false
+      heard = mp_now_ms()
+      sendRoster()
+    elif not host and mp_now_ms() - lastHello > 500:
+      sayHello()
+  elif phase == Lobby and mp_now_ms() - lastBeat > 1000:
+    if host: sendRoster() else: sendMark()
+  if phase in {Greeting, Lobby} and mp_now_ms() - heard > Patience:
+    leave("Sem resposta do outro jogador")
+
+## the guest says it is ready or not
+proc markReady*(ready: bool) =
+  if host or phase != Lobby: return
+  guestReady = ready
+  sendMark()
+
+## the host starts the match, if the guest is ready
+proc startMatch*() =
+  if not host or phase != Lobby or not guestReady: return
+  frame = 0
+  giveState(true)
+
+## the host sends the guest away, who may not come back to this room
+proc kickGuest*() =
+  if not host or phase != Lobby: return
+  kicked.add names[1]
+  send packet(Kick)
+  taken = false
+  hello = false
+  linked = false
+  guestReady = false
+  names[1] = ""
+  phase = Alone
 
 proc mp_step(local: uint16, held, pressed: ptr UncheckedArray[uint16]): cint {.exportc, cdecl.} =
   case phase
   of Off, Alone: return 0
-  of Greeting, Sending, Loading, Asking:
+  of Greeting, Lobby, Sending, Loading, Asking:
     mp_poll_receive()
-    if phase == Greeting:
+    if phase == Greeting and not rooms:
       if host and hello and linked:
         giveState(true)
       elif not host and mp_now_ms() - lastHello > 500:
@@ -344,3 +466,6 @@ proc mp_after() {.exportc, cdecl.} =
     sync.put32 ownHash[int(f mod Ring)][1]
     send sync
     compare(f)
+  if rooms and host and phase == Running and gamba_net_over():
+    send packet(Over)
+    toLobby()
