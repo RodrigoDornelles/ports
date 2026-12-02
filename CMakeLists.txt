@@ -23,7 +23,7 @@ set(CMAKE_C_FLAGS_RELEASE "-O3 -DNDEBUG")
 
 option(PORTS_USE_SDL_LIBRETRO "build sdl_libretro core (libretro backend + sdl2/jack frontends)" ON)
 option(PORTS_USE_PRBOOMTV_LIBRETRO "build prboomtv_libretro core (prboom patched for tv)" ON)
-option(PORTS_USE_GAMBA_LIBRETRO "build gamba_libretro core (CyberGamba: Street Chaves, Madruga World, Chaves Arena, Madruga Goes Home, Fainou Faiti, Highway Crossing Madruga)" ON)
+option(PORTS_USE_GAMBA_LIBRETRO "build gamba_libretro core (CyberGamba: Street Chaves, Madruga World, Chaves Arena, Madruga Goes Home, Fainou Faiti, Highway Crossing Madruga, Madruga from Mars)" ON)
 option(PORTS_USE_RETROARCH "build RetroArch's web player with the cores (wasm only)" ${PORTS_WASM})
 option(DOPO_USE_BALATRO_WEB_PATCH "build the Balatro patcher page" OFF)
 

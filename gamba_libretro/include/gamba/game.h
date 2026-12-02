@@ -48,7 +48,7 @@ typedef struct {
 } gamba_game_t;
 
 extern const gamba_game_t streetchaves_game, madrugaworld_game, chavesarena_game, madrugahome_game, fainoufaiti_game,
-    highwaymadruga_game;
+    highwaymadruga_game, madrugamars_game;
 
 /* library/gamba.nim, every game's Nim */
 void gamba_NimMain(void);

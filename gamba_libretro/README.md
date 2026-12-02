@@ -1,8 +1,8 @@
 # CyberGamba core for Libretro
 
-> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004), Madruga World (2003), Madruga Goes Home (2004), Fainou Faiti (2003) and Chaves Arena (2006) play; Madruga World without its MIDI music yet, Chaves Arena only with a frontend that gives OpenGL ES 2.0.
+> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004), Madruga World (2003), Madruga Goes Home (2004), Highway Crossing Madruga (2004), Madruga from Mars (2003), Fainou Faiti (2003) and Chaves Arena (2006) play; Madruga World without its MIDI music yet, Chaves Arena only with a frontend that gives OpenGL ES 2.0.
 
-Load the game's exe (`Chaves.exe`, `Madrugaworld.exe`, `MadrugaHome.exe`, `FAINOUF.exe`, `ChavesArena.exe`) from its folder, or a `.zip` or `.rar` (RAR 1.5 to 5, through [dmc_unrar](https://github.com/DrMcCoy/dmc_unrar), GPL-2.0-or-later) holding that folder. The core reads the pictures and waves of the folders and of the exe itself; nothing of the game is in this repository.
+Load the game's exe (`Chaves.exe`, `Madrugaworld.exe`, `MadrugaHome.exe`, `HighwayMadruga.exe`, `MadrugaMars.exe`, `FAINOUF.exe`, `ChavesArena.exe`) from its folder, or a `.zip` or `.rar` (RAR 1.5 to 5, through [dmc_unrar](https://github.com/DrMcCoy/dmc_unrar), GPL-2.0-or-later) holding that folder. The core reads the pictures and waves of the folders and of the exe itself; nothing of the game is in this repository.
 
 ## Layout
 
@@ -73,6 +73,26 @@ dump MadrugaHome.exe library/game/madrugahome/assembly/dump.tar.xz \
 ```
 
 Building with `-DX86_TRACE` makes the lifted code keep where it is, for `x86: ...` failures to say at which original instruction.
+
+Highway Crossing Madruga (`library/game/highwaymadruga/`, lifted as `x86hw_<function>.c`) is the same kind: every method of its TForm1 dumped, the routines' addresses found by matching the bytes of the ones the other games name, all its pictures and waves in the exe (a `Cheat.dat` beside it, if any, is read as it did). One player: the arrows, B starts (the original's Z), START pauses (P) and SELECT is F1, an extra life with the `Cheat.dat`:
+
+```
+dump HighwayMadruga.exe library/game/highwaymadruga/assembly/dump.tar.xz \
+  45ee94-45ef10=barra 45ef10-45f0b8=texto 45f0b8-45f224=desenhacenario 45f224-45f450=desenhaplacar \
+  45f450-45f870=desenhamadruga 45f870-45f8c0=mover 45f8c0-45f914=criaefeito 45f914-45fa24=desenhaefeito \
+  45fa24-45fc0c=colisao 45fc0c-45fcdc=pegaritem 45fcdc-45fe78=criainimigo 45fe78-4607ec=desenhainimigo \
+  4607ec-460834=zerardadosjogador 460834-460968=FormCreate 460968-4609cc=FormKeyDown 4609cc-461784=DXTimer1Timer
+```
+
+Madruga from Mars (`library/game/madrugamars/`, lifted as `x86mm_<function>.c`) is the same kind, its pictures and waves in the exe. A shooter on the arrows and the four buttons (B A X Y, the original's Z X C V; the three together are the game's hidden key); its only key is Escape, so there is none to map. Its DXTimer1 has an Interval of 1, which in the original meant a frame as fast as the machine drew it, so the pace is ours: 25 ms a frame (40 Hz):
+
+```
+dump MadrugaMars.exe library/game/madrugamars/assembly/dump.tar.xz \
+  45f1d0-45f280=retangulo 45f280-45f2fc=barra 45f2fc-45f388=barraredonda 45f388-45f40c=circulopintado \
+  45f40c-45f5dc=texto 45f5dc-45f6e0=criaestrela 45f6e0-45f7e4=desenhaestrela 45f7e4-45fb04=criaefeito \
+  45fb04-45fb74=definearea 45fb74-4604ec=desenhaefeitos 4604ec-4605f4=criafase 4605f4-4606ac=FormCreate \
+  4606ac-461b6c=DXTimer1Timer 461b6c-461b88=FormKeyDown
+```
 
 Fainou Faiti (`library/game/fainoufaiti/`, lifted as `x86ff_<function>.c`) is every method of its TForm1 dumped, the pictures and waves all in the exe's form, so it needs no file beside it. Three players, as DXInput had them (the first the keyboard's arrows and Z X C, the second the joystick, the third the numpad, its buttons 4 to 10), each now a RetroPad: B punches, A jumps, X is the special, SELECT puts a coin in and START starts its player (with a coin put in if there is none):
 
