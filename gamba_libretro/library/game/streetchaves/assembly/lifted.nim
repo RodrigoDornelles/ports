@@ -20,8 +20,16 @@ proc hookBarraredonda() {.cdecl.} =
     TColor(arg(1)), TColor(arg(0)))
   drop(20)
 
+proc mp_active(): bool {.importc, cdecl.}
+proc mp_name(slot: cint): cstring {.importc, cdecl.}
+
+proc nome(texto: string, tamanho, cor: uint32): string =
+  let p = if cor == 0xff7878'u32: 0 elif cor == 0x6e6effu32: 1 else: return texto
+  if tamanho != 12 or tela != 7 or not mp_active() or $mp_name(cint(p)) == "": return texto
+  $mp_name(cint(p))
+
 proc hookTexto() {.cdecl.} =
-  texto(int32(edx[]), int32(ecx[]), str(arg(3)), char(arg(2) and 0xff), int32(arg(1)), TColor(arg(0)))
+  texto(int32(edx[]), int32(ecx[]), nome(str(arg(3)), arg(1), arg(0)), char(arg(2) and 0xff), int32(arg(1)), TColor(arg(0)))
   drop(16)
 
 proc hookZerardados() {.cdecl.} =
