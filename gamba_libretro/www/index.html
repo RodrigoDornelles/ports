@@ -6,7 +6,7 @@
 <body>
   <main>
 {{> header}}
-    <p class="lead">Street Chaves, the 2004 fan-made fighting game of the vila, in the browser: the original 1.5A, run as it was written.</p>
+    <p class="lead">The fan-made games of the vila, the Cybergamba ones of the 2000s, in the browser: the originals, run as they were written.</p>
 
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="tab-play" aria-controls="launch" aria-selected="true">Play</button>
@@ -15,11 +15,11 @@
 
     <form id="launch" role="tabpanel" aria-labelledby="tab-play">
       <div class="bar even">
-        <label class="field grow">
+        <label class="field grow" data-tag="multiplayer">
           <span>Player name</span>
           <input id="nick" name="nick" type="text" maxlength="15" autocomplete="nickname" spellcheck="false" placeholder="Player">
         </label>
-        <label class="field">
+        <label class="field" data-game="streetchaves">
           <span>Difficulty</span>
           <select name="gamba-level">
             <option value="original" selected>Saved</option>
@@ -30,22 +30,31 @@
             <option value="very hard">Very hard</option>
           </select>
         </label>
-        <label class="field">
+        <label class="field" data-game="streetchaves">
           <span>Coins</span>
           <select name="gamba-arcade">
             <option value="enabled">Needed</option>
             <option value="disabled">Free play</option>
           </select>
         </label>
-        <label class="field">
+        <label class="field" data-game="streetchaves">
           <span>Resolution</span>
           <select name="streetchaves-resolution">
             <option value="400x300">400x300</option>
           </select>
         </label>
+        <label class="field" data-game="chavesarena">
+          <span>Resolution</span>
+          <select name="gamba-resolution">
+            <option value="original" selected>Original</option>
+            <option value="854x480">854x480</option>
+            <option value="1280x720">1280x720</option>
+            <option value="1920x1080">1920x1080</option>
+          </select>
+        </label>
         <button type="submit" class="go">Play</button>
       </div>
-      <details class="graphics">
+      <details class="graphics" data-game="streetchaves">
         <summary>More</summary>
         <div class="options">
           <label class="field">
@@ -67,13 +76,8 @@
         </div>
       </details>
 
-      <fieldset class="games">
+      <fieldset class="games" id="games">
         <legend class="sr-only">Game</legend>
-        <label class="game">
-          <input type="radio" name="game" value="cybergamba" checked>
-          <img class="banner" src="banner.png" alt="">
-          <strong>Street Chaves 1.5A</strong>
-        </label>
       </fieldset>
     </form>
 
@@ -82,7 +86,7 @@
         <label class="field grow">
           <span>What</span>
           <select id="system" name="system">
-            <option value="game">The game, Street Chaves 1.5A (.rar)</option>
+            <optgroup label="The games" id="pack-games"></optgroup>
             <optgroup label="The RetroArch core">
               <option value="x86_64">x86_64 (.zip)</option>
               <option value="armhf">ARM (.zip)</option>
@@ -99,11 +103,18 @@
   <script type="module">
     import { watchLobby } from '../retroarch/player.js';
 
-    const CONTENT = '{{content}}';
     const form = document.getElementById('launch');
-    const KEY = 'streetchaves.launch';
+    const KEY = 'cybergamba.launch';
     const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
-    const store = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(new FormData(form)))); } catch {} };
+    /* every field, also the ones of another game, which are disabled */
+    const store = () => {
+      const values = {};
+      for (const field of form.elements) {
+        if (!field.name || (field.type === 'radio' && !field.checked)) continue;
+        values[field.name] = field.value;
+      }
+      try { localStorage.setItem(KEY, JSON.stringify(values)); } catch {}
+    };
 
     /* the tabs: Play, and Download, which #download opens */
     const tabs = { play: document.getElementById('tab-play'), download: document.getElementById('tab-download') };
@@ -117,6 +128,39 @@
       tab.addEventListener('click', () => { showTab(key); history.replaceState(null, '', key === 'play' ? '#' : `#${key}`); });
     if (location.hash.slice(1) in tabs) showTab(location.hash.slice(1));
 
+    /* the games of games.json (the build's list: id, title, content, banner, tags) */
+    const games = await (await fetch('games.json')).json();
+    const list = document.getElementById('games');
+    for (const [i, game] of games.entries()) {
+      const card = document.createElement('label');
+      card.className = 'game';
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'game';
+      input.value = game.id;
+      input.checked = i === 0;
+      const art = document.createElement('img');
+      art.className = 'banner';
+      art.alt = '';
+      art.loading = 'lazy';
+      if (game.banner) art.src = game.banner;
+      const title = document.createElement('strong');
+      title.textContent = game.title;
+      const tags = document.createElement('span');
+      tags.className = 'tags';
+      for (const text of game.tags) {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = text;
+        tags.append(tag);
+      }
+      card.append(input, art, title, tags);
+      card.addEventListener('dblclick', () => form.requestSubmit());
+      list.append(card);
+      const file = new URL(game.content).pathname.split('.').pop();
+      document.getElementById('pack-games').append(new Option(`${game.title} (.${file})`, `game:${game.id}`));
+    }
+
     for (const [key, value] of Object.entries(load())) {
       const field = form.elements.namedItem(key);
       const radios = field instanceof RadioNodeList ? [...field]
@@ -127,7 +171,18 @@
       } else if (field instanceof HTMLInputElement) field.value = value;
       else if (field instanceof HTMLSelectElement && [...field.options].some((o) => o.value === value)) field.value = value;
     }
-    form.addEventListener('change', store);
+
+    /* what only some games have: their options, a name for the multiplayer ones */
+    function syncGame() {
+      const game = games.find((g) => g.id === form.elements.game.value);
+      for (const field of form.querySelectorAll('[data-game], [data-tag]')) {
+        const on = field.dataset.game ? field.dataset.game === game?.id : game?.tags.includes(field.dataset.tag);
+        field.hidden = !on;
+        for (const control of field.querySelectorAll('input, select')) control.disabled = !on;
+      }
+    }
+    syncGame();
+    form.addEventListener('change', () => { syncGame(); store(); });
     form.elements.nick.addEventListener('input', store);
 
     form.addEventListener('submit', (event) => {
@@ -148,15 +203,16 @@
       location.href = `${game}.html` + (params.size ? `#${params}` : '');
     });
 
-    /* the download: the game as hosted; the cores are not published yet */
+    /* the download: a game as hosted; the cores are not published yet */
     document.getElementById('pack').addEventListener('submit', (event) => {
       event.preventDefault();
       const what = document.getElementById('system').value;
       const say = document.getElementById('pack-status');
-      if (what === 'game') {
+      const game = games.find((g) => `game:${g.id}` === what);
+      if (game) {
         say.classList.remove('error');
         say.textContent = '';
-        location.href = CONTENT;
+        location.href = game.content;
         return;
       }
       say.textContent = 'The core downloads are not available yet.';
@@ -174,7 +230,7 @@
         ? `${plural(players, 'player', 'players')} online in ${plural(rooms.length, 'room', 'rooms')}`
         : 'No rooms open right now';
     }).catch((e) => {
-      console.warn('[streetchaves] lobby:', e);
+      console.warn('[cybergamba] lobby:', e);
       online.hidden = true;
     });
   </script>

@@ -3,9 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Street Chaves 1.5A</title>
-  <meta name="description" content="Play Street Chaves 1.5A in the browser.">
-  <meta name="streetchaves:content" content="{{content}}">
+  <title>{{title}} - CyberGamba</title>
+  <meta name="description" content="Play {{title}} in the browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="Play {{title}} in the browser.">
+  <meta property="og:image" content="{{banner}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="cybergamba:content" content="{{content}}">
   <meta name="theme-color" content="#000000">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -41,7 +46,8 @@
   </div>
 
   <div id="loading">
-    <p id="status">Loading Street Chaves 1.5A...</p>
+    <img class="banner" src="{{banner}}" alt="">
+    <p id="status">Loading {{title}}...</p>
   </div>
 
   <script src="../retroarch/gamepadzilla.js" defer></script>
@@ -55,7 +61,7 @@
         cache: [location.href.split('#')[0],
                 ...performance.getEntriesByType('resource').map((entry) => entry.name)],
       }))
-      .catch((e) => console.warn('[streetchaves] cache:', e));
+      .catch((e) => console.warn('[cybergamba] cache:', e));
 
     import { play, hashParams, coreOptions } from '../retroarch/player.js';
 
@@ -75,19 +81,21 @@
         button.addEventListener(type, () => press('keyup', code, key, Number(keyCode)));
     }
 
+    /* the title goes in the page as text, never in this script */
+    const title = document.querySelector('meta[property="og:title"]').content;
     const loading = document.getElementById('loading');
     const status = document.getElementById('status');
     try {
       await play({
         canvas,
         core: 'gamba_libretro.js',
-        content: document.querySelector('meta[name="streetchaves:content"]').content,
-        /* X and Y on C and V, the strong blows' keys in 2004 */
+        content: document.querySelector('meta[name="cybergamba:content"]').content,
+        /* X and Y on C and V, the keys of the four buttons in 2004 (Z X C V) */
         config: { input_player1_x: 'c', input_player1_y: 'v' },
         options: coreOptions(),
         nick: hashParams().get('nick') || '',
         progress: (loaded, total) => {
-          if (total) status.textContent = `Loading Street Chaves 1.5A... ${Math.min(100, Math.round(loaded * 100 / total))}%`;
+          if (total) status.textContent = `Loading ${title}... ${Math.min(100, Math.round(loaded * 100 / total))}%`;
         },
       });
       loading.remove();

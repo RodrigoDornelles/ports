@@ -159,31 +159,63 @@ set_target_properties(gamba_libretro PROPERTIES
 )
 
 if (EMSCRIPTEN)
-    # the web build: a launcher (www/index.html) whose Play opens the game
-    # page of each version (www/cybergamba.html, the 1.5A) on the game as hosted
-    set(STREETCHAVES_CONTENT_URL
-        "https://raw.githubusercontent.com/RodrigoDornelles/RodrigoDornelles/refs/heads/master/abandonwares/StreetChaves_1.5A.rar"
-        CACHE STRING "the game the web build's Play and Download fetch")
-    set(streetchaves_www "${PORTS_DIST}/streetchaves")
-    set(streetchaves_www_outputs "")
-    foreach(copy "${GAMBA_DIR}/www/style.css=style.css" "${DOPO_DIR}/www/sw.js=sw.js"
-            "${GAMBA_DIR}/assets/320x200.png=banner.png")
+    # the web build: a launcher (www/index.html) whose Play opens the page of
+    # a game (www/game.html, one per game of games.json), which plays it as
+    # hosted; the games, their banners and tags come from a games.json
+    # published with them, the pages fetch the games from there when played,
+    # the build only reads the list, at configure time
+    set(GAMBA_GAMES_URL
+        "https://raw.githubusercontent.com/RodrigoDornelles/RodrigoDornelles/refs/heads/master/abandonwares/games.json"
+        CACHE STRING "games.json of the web build; its url and banner fields are relative to it")
+    set(cybergamba_www "${PORTS_DIST}/cybergamba")
+    set(cybergamba_www_outputs "")
+    foreach(copy "${GAMBA_DIR}/www/style.css=style.css" "${DOPO_DIR}/www/sw.js=sw.js")
         string(REPLACE "=" ";" copy "${copy}")
         list(GET copy 0 source)
         list(GET copy 1 file)
-        add_custom_command(OUTPUT "${streetchaves_www}/${file}"
-            COMMAND "${CMAKE_COMMAND}" -E copy "${source}" "${streetchaves_www}/${file}"
+        add_custom_command(OUTPUT "${cybergamba_www}/${file}"
+            COMMAND "${CMAKE_COMMAND}" -E copy "${source}" "${cybergamba_www}/${file}"
             DEPENDS "${source}")
-        list(APPEND streetchaves_www_outputs "${streetchaves_www}/${file}")
+        list(APPEND cybergamba_www_outputs "${cybergamba_www}/${file}")
     endforeach()
     include("${DOPO_DIR}/cmake/www.cmake")
-    dopo_www_page("${streetchaves_www}/index.html" "${GAMBA_DIR}/www/index.html"
-        "title=Street Chaves"
-        "description=Street Chaves 1.5A, the 2004 fan-made fighting game of the vila, in the browser."
+    dopo_www_page("${cybergamba_www}/index.html" "${GAMBA_DIR}/www/index.html"
+        "title=CyberGamba"
+        "description=Street Chaves, Madruga World, Chaves Arena and other 2000s fan games, in the browser."
         "root=../" "back=../"
-        "title_before=Street " "title_accent=Chaves" "online=1" "content=${STREETCHAVES_CONTENT_URL}"
-        "image=https://raw.githubusercontent.com/RodrigoDornelles/ports/refs/heads/main/gamba_libretro/assets/320x200.png")
-    dopo_www_page("${streetchaves_www}/cybergamba.html" "${GAMBA_DIR}/www/cybergamba.html" "content=${STREETCHAVES_CONTENT_URL}")
-    list(APPEND streetchaves_www_outputs "${streetchaves_www}/index.html" "${streetchaves_www}/cybergamba.html")
-    add_custom_target(streetchaves_www ALL DEPENDS ${streetchaves_www_outputs})
+        "title_before=Cyber" "title_accent=Gamba" "online=1"
+        "image=https://raw.githubusercontent.com/RodrigoDornelles/RodrigoDornelles/refs/heads/master/abandonwares/banners/streetchaves.png")
+    list(APPEND cybergamba_www_outputs "${cybergamba_www}/index.html")
+
+    # offline, the copy of the last configure stands in
+    set(gamba_games_source "${CMAKE_BINARY_DIR}/gamba/games.json")
+    file(DOWNLOAD "${GAMBA_GAMES_URL}" "${gamba_games_source}.part" STATUS gamba_games_status TLS_VERIFY ON)
+    list(GET gamba_games_status 0 gamba_games_code)
+    if (gamba_games_code EQUAL 0)
+        file(RENAME "${gamba_games_source}.part" "${gamba_games_source}")
+    else()
+        file(REMOVE "${gamba_games_source}.part")
+        list(GET gamba_games_status 1 gamba_games_error)
+        if (NOT EXISTS "${gamba_games_source}")
+            message(FATAL_ERROR "gamba: cannot fetch ${GAMBA_GAMES_URL}: ${gamba_games_error}")
+        endif()
+        message(WARNING "gamba: cannot fetch ${GAMBA_GAMES_URL} (${gamba_games_error}), using the last one fetched")
+    endif()
+
+    # a page per game and the index's list (scripts/games.nim)
+    dopo_nim_tool(gamba_games "${GAMBA_DIR}/scripts/games.nim" "--path:${NIM_MUSTACHE_DIR}/src")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GAMBA_DIR}/www/game.html")
+    execute_process(
+        COMMAND "${gamba_games_TOOL}"
+            --games "${gamba_games_source}"
+            --url "${GAMBA_GAMES_URL}"
+            --template "${GAMBA_DIR}/www/game.html"
+            --output "${cybergamba_www}"
+        RESULT_VARIABLE gamba_games_result
+        ERROR_VARIABLE gamba_games_error)
+    if (gamba_games_result)
+        message(FATAL_ERROR "gamba: failed to make the game pages\n${gamba_games_error}")
+    endif()
+
+    add_custom_target(cybergamba_www ALL DEPENDS ${cybergamba_www_outputs})
 endif()

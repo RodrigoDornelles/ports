@@ -41,7 +41,7 @@ dump Madrugaworld.exe library/game/madrugaworld/assembly/dump.tar.xz \
   465ec8-466400=FormCreate 466400-469684=DXTimer1Timer 469684-4697c8=FormKeyDown 4697c8-4697e0=DXDraw1MouseMove
 ```
 
-In the browser (the `wasm` preset), the core is linked into RetroArch's web player: `dist/streetchaves/` has the launcher (`www/index.html`: Play with the player name, the difficulty, the resolution and the core options, Download) and the game page of the 1.5A (`www/cybergamba.html`), which plays the game as hosted (`STREETCHAVES_CONTENT_URL`).
+In the browser (the `wasm` preset), the core is linked into RetroArch's web player: `dist/cybergamba/` has the launcher (`www/index.html`: the games as cards, with their tags, Play with the player name and the options of the game picked, Download) and a page per game (`www/game.html` rendered by `scripts/games.nim`, `streetchaves.html`, `chavesarena.html`...: the id is the archive's name up to its first `_` or `.`), which plays the game as hosted. The games, their banners and tags are a `games.json` published with them (`GAMBA_GAMES_URL`, `abandonwares/games.json` of RodrigoDornelles/RodrigoDornelles: `[{"title", "url", "banner", "tags"}]`, url and banner relative to it), read at configure time like PrBoomTV's.
 
 The settings live in `streetchaves.ini` of the frontend's save folder; without it, a `Chaves.dat` of the original beside the exe is read, as are the unlock files (`Churros.dat`, `Satanas.dat`, `SC01.dat`...).
 
