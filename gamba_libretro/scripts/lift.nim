@@ -456,6 +456,7 @@ proc lift(fn: Fn, i: Insn, next: uint32, labels: HashSet[uint32]): seq[string] =
   of "fchs": result.add "ST(0) = -ST(0);"
   of "fabs": result.add "ST(0) = fabs(ST(0));"
   of "fsqrt": result.add "ST(0) = sqrt(ST(0));"
+  of "fpatan": result.add "ST(1) = atan2(ST(1), ST(0)); fpop();"
   of "movs", "rep":
     # movs [edi], [esi] once, or ecx times: the direction flag is never set
     let op = if i.m == "rep": o[0].replace("movs ", "") else: o[0]

@@ -133,7 +133,13 @@ void vcl_create(const vcl_component_t *components)
             put(LINES(m), VMT_STRINGS);
             break;
         }
-        case FIELD_IMAGE: put(at + 0x128, at + 0x200); break;
+        case FIELD_IMAGE: {
+            const image_t *p = form_image(c->index);
+            put(at + 0x38, p ? (uint32_t)p->w : 0);
+            put(at + 0x3c, p ? (uint32_t)p->h : 0);
+            put(at + 0x128, at + 0x200);
+            break;
+        }
         }
     }
     for (int c = 0; c < CANVAS_COUNT; c++) {
@@ -493,6 +499,12 @@ bool vcl_call(uint32_t target)
         int l = list_of(r[X86_EAX]);
         int n = l < DX_IMAGE_LISTS ? dx_images_add(l) : dx_waves_add(l - DX_IMAGE_LISTS);
         r[X86_EAX] = ITEM((uint32_t)l, (uint32_t)n - 1);
+        return true;
+    }
+    case VCL_CollectionClear: { /* Items.Clear */
+        int l = list_of(r[X86_EAX]);
+        if (l >= DX_IMAGE_LISTS)
+            dx_waves_clear(l - DX_IMAGE_LISTS);
         return true;
     }
     case VCL_WaveLoadFile: /* Items[i].Wave.LoadFromFile(FileName) */

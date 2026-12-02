@@ -1,8 +1,8 @@
 # CyberGamba core for Libretro
 
-> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004), Madruga World (2003), Madruga Goes Home (2004), Highway Crossing Madruga (2004), Madruga from Mars (2003), Fainou Faiti (2003) and Chaves Arena (2006) play; Madruga World without its MIDI music yet, Chaves Arena only with a frontend that gives OpenGL ES 2.0.
+> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004), Madruga World (2003), Madruga Goes Home (2004), Highway Crossing Madruga (2004), Madruga from Mars (2003), Codename Madruga (2004), Fainou Faiti (2003) and Chaves Arena (2006) play; Madruga World without its MIDI music yet, Chaves Arena only with a frontend that gives OpenGL ES 2.0.
 
-Load the game's exe (`Chaves.exe`, `Madrugaworld.exe`, `MadrugaHome.exe`, `HighwayMadruga.exe`, `MadrugaMars.exe`, `FAINOUF.exe`, `ChavesArena.exe`) from its folder, or a `.zip` or `.rar` (RAR 1.5 to 5, through [dmc_unrar](https://github.com/DrMcCoy/dmc_unrar), GPL-2.0-or-later) holding that folder. The core reads the pictures and waves of the folders and of the exe itself; nothing of the game is in this repository.
+Load the game's exe (`Chaves.exe`, `Madrugaworld.exe`, `MadrugaHome.exe`, `HighwayMadruga.exe`, `MadrugaMars.exe`, `CodenameMadruga.exe`, `FAINOUF.exe`, `ChavesArena.exe`) from its folder, or a `.zip` or `.rar` (RAR 1.5 to 5, through [dmc_unrar](https://github.com/DrMcCoy/dmc_unrar), GPL-2.0-or-later) holding that folder. The core reads the pictures and waves of the folders and of the exe itself; nothing of the game is in this repository.
 
 ## Layout
 
@@ -92,6 +92,19 @@ dump MadrugaMars.exe library/game/madrugamars/assembly/dump.tar.xz \
   45f40c-45f5dc=texto 45f5dc-45f6e0=criaestrela 45f6e0-45f7e4=desenhaestrela 45f7e4-45fb04=criaefeito \
   45fb04-45fb74=definearea 45fb74-4604ec=desenhaefeitos 4604ec-4605f4=criafase 4605f4-4606ac=FormCreate \
   4606ac-461b6c=DXTimer1Timer 461b6c-461b88=FormKeyDown
+```
+
+Codename Madruga (`library/game/codenamemadruga/`, lifted as `x86cm_<function>.c`) is the same kind, its pictures and the sound effects in the exe, a portrait 600x700 shooter. `Musica01.wav` and `Musica02.wav` beside the exe are the stages' music, loaded as the original did (`Items.Clear`, `Items.Add` and `LoadFromFile` on `DXWaveListMusica`); without them it plays in silence. The arrows and B A X Y are its Z X C V, START pauses (P), L and R are its speed (- and = move DXTimer1's Interval, 10 ms at the start). Its keys 1 to 5, the weapons of its `CHEAT.DAT`, are not mapped:
+
+```
+dump CodenameMadruga.exe library/game/codenamemadruga/assembly/dump.tar.xz \
+  45722c-4572a8=linha 4572a8-457358=retangulo 457358-4573d4=barra 4573d4-4575a8=texto \
+  4575a8-4575c4=definedesenhocorpo 4575c4-4575e0=definedesenhoperna 4575e0-457e54=desenhamadruga \
+  457e54-4580ec=desloc 4580ec-458378=verificaitem 458378-4583ac=efeitoareacontato 4583ac-45874c=criaefeito \
+  45874c-459398=desenhaefeitos 459398-4593d4=objetoareacontato 4593d4-45a8a0=constroicenario \
+  45a8a0-45b098=desenhacenario 45b098-45b0cc=inimigoareacontato 45b0cc-45b268=criainimigo \
+  45b268-45c4b0=desenhainimigo 45c4b0-45c528=dadosiniciaismadruga 45c528-45c644=FormCreate \
+  45c644-460278=DXTimer1Timer 460278-4603a0=FormKeyDown
 ```
 
 Fainou Faiti (`library/game/fainoufaiti/`, lifted as `x86ff_<function>.c`) is every method of its TForm1 dumped, the pictures and waves all in the exe's form, so it needs no file beside it. Three players, as DXInput had them (the first the keyboard's arrows and Z X C, the second the joystick, the third the numpad, its buttons 4 to 10), each now a RetroPad: B punches, A jumps, X is the special, SELECT puts a coin in and START starts its player (with a coin put in if there is none):

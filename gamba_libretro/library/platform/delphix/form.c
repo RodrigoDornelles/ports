@@ -214,6 +214,17 @@ int dx_waves_add(int list)
     return form.waves[list].count = n;
 }
 
+void dx_waves_clear(int list)
+{
+    for (int i = 0; i < form.waves[list].count; i++) {
+        sound_t *s = &form.waves[list].item[i];
+        dx_stop(&s->wave);
+        free(s->data);
+        free(s->name);
+    }
+    form.waves[list].count = 0;
+}
+
 int dx_waves_count(int list)
 {
     return form.waves[list].count;

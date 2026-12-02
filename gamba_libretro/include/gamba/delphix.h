@@ -115,6 +115,7 @@ void dx_images_assign(int list, int index, int image, bool transparent, uint32_t
 bool dx_images_load(int list, int index, const char *name, bool transparent, uint32_t color);
 const surface_t *dx_images_get(int list, int index);
 int dx_waves_add(int list);
+void dx_waves_clear(int list);
 int dx_waves_count(int list);
 bool dx_waves_load(int list, int index, const char *name);
 const wave_t *dx_waves_get(int list, int index);

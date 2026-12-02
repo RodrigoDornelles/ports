@@ -4,7 +4,7 @@
 #include "gamba/game.h"
 
 /* the games the core knows, each by a unit only its exe has */
-const gamba_game_t *const gamba_games[] = { &streetchaves_game, &madrugaworld_game, &chavesarena_game, &madrugahome_game, &fainoufaiti_game, &highwaymadruga_game, &madrugamars_game, NULL };
+const gamba_game_t *const gamba_games[] = { &streetchaves_game, &madrugaworld_game, &chavesarena_game, &madrugahome_game, &fainoufaiti_game, &highwaymadruga_game, &madrugamars_game, &codenamemadruga_game, NULL };
 
 static bool contains(const blob_t *b, const char *s)
 {
