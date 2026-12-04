@@ -516,12 +516,12 @@ bool vcl_call(uint32_t target)
         item_of(r[X86_EAX], &list, &index);
         dx_waves_loop(list - DX_IMAGE_LISTS, index, r[X86_EDX] & 0xff);
         return true;
-    case WINMM_joyGetPos: { /* joyGetPos(id, info): the joystick's, its four buttons */
+    case WINMM_joyGetPos: { /* joyGetPos(id, info): the joystick's, its eight buttons */
         uint32_t s = dx_input_states(DX_JOYSTICK), info = arg(1);
         wr32(info, s & 4 ? 0 : s & 8 ? 65535 : 32767);
         wr32(info + 4, s & 1 ? 0 : s & 2 ? 65535 : 32767);
         wr32(info + 8, 32767);
-        wr32(info + 12, s >> 4 & 15);
+        wr32(info + 12, s >> 4 & 0x3ff);
         drop(8);
         r[X86_EAX] = 0;
         return true;
