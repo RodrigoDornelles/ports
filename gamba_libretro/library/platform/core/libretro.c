@@ -235,12 +235,12 @@ static uint16_t pad(unsigned port)
     return buttons;
 }
 
-/* the video and the sound of a frame the game ran (silence if frames is 0: its audio goes on from where it was) */
-static void present(void)
+/* the video of a frame the game ran, or of the room's menu (the canvas, over black in an OpenGL game) */
+static void present(bool menu)
 {
     if (game->vertex) {
-        video_cb(opengl_frame_end(dx_screen()) ? RETRO_HW_FRAME_BUFFER_VALID : NULL, (unsigned)dx_screen()->w,
-            (unsigned)dx_screen()->h, 0);
+        bool drawn = menu ? opengl_menu(dx_screen()) : opengl_frame_end(dx_screen());
+        video_cb(drawn ? RETRO_HW_FRAME_BUFFER_VALID : NULL, (unsigned)dx_screen()->w, (unsigned)dx_screen()->h, 0);
     } else {
         const surface_t *out = dx_screen();
         video_cb(out->px, (unsigned)out->w, (unsigned)out->h, (size_t)out->w * sizeof *out->px);
@@ -269,7 +269,7 @@ static void run_frame(const uint16_t pads[GAMBA_PADS], const uint16_t pressed[GA
         retro_get_system_av_info(&av);
         environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &av);
     }
-    present();
+    present(false);
     static int16_t audio[2 * (DX_RATE / 10)];
     size_t frames = audio_frames();
     dx_mix(audio, frames);
@@ -277,9 +277,9 @@ static void run_frame(const uint16_t pads[GAMBA_PADS], const uint16_t pressed[GA
 }
 
 /* no frame of the game: what it drew last (the lobby's menu, if it is up) and its sounds, silence if none */
-static void still_frame(void)
+static void still_frame(bool menu)
 {
-    present();
+    present(menu);
     static int16_t audio[2 * (DX_RATE / 10)];
     size_t frames = audio_frames();
     lobby_mix(audio, frames);
@@ -296,7 +296,7 @@ static void wait_frame(void)
         canvas_fill_rect(s, 0, s->h - 22, s->w, s->h, 0);
         canvas_text_out(s, (s->w - w) / 2, s->h - 20, 0xFFFFFF, 10, text);
     }
-    still_frame();
+    still_frame(false);
 }
 
 void retro_run(void)
@@ -306,7 +306,7 @@ void retro_run(void)
     if (game->configure && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &changed) && changed)
         game->configure();
     if (game->players && lobby_frame(pad(0))) {
-        still_frame();
+        still_frame(true);
         return;
     }
     if (mp_active()) {
@@ -462,13 +462,13 @@ uint32_t gamba_net_hash(void)
     return x86_hash();
 }
 
-/* the host's, as a session starts: its levels and coins, and the game at the fighter selection */
-void gamba_net_prepare(int level, int arcade)
+/* the host's, as a session starts: its levels and coins, and the game where the players (a bit each) are in */
+void gamba_net_prepare(int level, int arcade, unsigned players, const uint8_t *picks, unsigned place)
 {
     gamba_net_options(level, arcade);
     if (game->configure)
         game->configure();
-    game->netgame();
+    game->netgame(players, picks, place);
 }
 
 /* whether the game says the match is over */
@@ -522,6 +522,34 @@ const char *gamba_net_game_name(void)
 int gamba_net_players(void)
 {
     return game ? game->players : 0;
+}
+
+static int labels(const char *const *list)
+{
+    int n = 0;
+    while (list && list[n])
+        n++;
+    return n;
+}
+
+int gamba_net_picks(void)
+{
+    return game ? labels(game->picks) : 0;
+}
+
+const char *gamba_net_pick_label(int i)
+{
+    return game->picks[i];
+}
+
+int gamba_net_places(void)
+{
+    return game ? labels(game->places) : 0;
+}
+
+const char *gamba_net_place_label(int i)
+{
+    return game->places[i];
 }
 
 const char *gamba_net_version(void)

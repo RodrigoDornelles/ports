@@ -36,9 +36,14 @@ typedef struct {
      * written or read (gamba/state.h); NULL, a game with no state to save */
     void (*state)(state_t *s);
     /* how many may play over the network (0: none); and what puts the game
-     * where they all are in, at the fighter selection, with their coins */
+     * where they all are in, at the fighter selection, with their coins
+     * (the players that play, a bit each: 1 is the host's, their picks and the
+     * host's place, which are what the room lets them choose) */
     int players;
-    void (*netgame)(void);
+    void (*netgame)(unsigned players, const uint8_t picks[GAMBA_PADS], unsigned place);
+    /* what the room lets each player pick (a character) and the host choose (a stage):
+     * labels ending at a NULL, the first the default; NULL, nothing to choose */
+    const char *const *picks, *const *places;
     /* whether the match that began is over, asked of the host after each
      * frame: the fight ended, the players back in the room; NULL, never */
     bool (*netover)(void);

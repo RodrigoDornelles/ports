@@ -37,6 +37,7 @@ bool opengl_context(retro_environment_t environ_cb, const char *vertex, const ch
 #define OPENGL_KEY 0xFF00FF
 void opengl_frame_begin(surface_t *overlay);
 bool opengl_frame_end(const surface_t *overlay);
+bool opengl_menu(const surface_t *overlay);
 void opengl_close(void);
 
 /* a call of the lifted code to opengl32, glu32, gdi32's pixel format and

@@ -68,3 +68,32 @@ proc chavesarena_level(level: cint) {.exportc, cdecl.} =
 proc chavesarena_state(s: pointer) {.exportc, cdecl.} =
   state(s, interval)
   state(s, clock)
+
+const
+  tela = 0x4c0c30'u32      ## the name of the screen it is on, a string: DEBUG-PERSONAGEM, DEBUG-CENARIO, ..., BATALHA
+
+var luta: bool    ## the fight of the netgame has begun
+
+
+## the match of the netgame is over: its fight left (the pause menu's way out)
+proc chavesarena_netover(): bool {.exportc, cdecl.} =
+  let agora = str(rd32(tela))
+  if agora == "BATALHA": luta = true
+  luta and agora != "BATALHA"
+
+proc tecla(k: char) =
+  wr32(key, uint32(ord(k)))
+  evento(FormKeyDown, form, key, 0)
+
+## a netgame: the selections of its debug screens made with their keys, the fighters
+## (1 Chaves, 2 Seu Madruga) of player 1 and then 2, the stage (1 the village, 2 Seu
+## Madruga's house, the host's place 0 being any), both people, the difficulty and the size
+proc chavesarena_netgame(picks: ptr UncheckedArray[uint8], place: cuint) {.exportc, cdecl.} =
+  luta = false
+  x86_heap_reset()
+  tecla(char(ord('1') + int(picks[0])))
+  tecla(char(ord('1') + int(picks[1])))
+  tecla(if place == 0: char(ord('1') + int(randomize_seed() and 1)) else: char(ord('0') + int(place)))
+  tecla('2')
+  tecla('3')
+  tecla('1')

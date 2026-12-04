@@ -60,6 +60,15 @@ static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_P
 
 static const struct retro_variable options[] = { { NULL, NULL } };
 
+static const char *const picks[] = { "CHAVES", "SEU MADRUGA", NULL };
+static const char *const places[] = { "ALEAT\xD3RIO", "VILA", "CASA DO SEU MADRUGA", NULL };
+
+static void netgame(unsigned players, const uint8_t chosen[GAMBA_PADS], unsigned place)
+{
+    (void)players;
+    chavesarena_netgame(chosen, place);
+}
+
 static void state(state_t *s)
 {
     delphix_state(s);
@@ -78,5 +87,10 @@ const gamba_game_t chavesarena_game = {
     .unload = unload,
     .configure = configure,
     .state = state,
+    .players = 2,
+    .netgame = netgame,
+    .netover = chavesarena_netover,
+    .picks = picks,
+    .places = places,
     .frame = frame,
 };

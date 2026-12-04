@@ -38,6 +38,13 @@ static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_P
 
 static const struct retro_variable options[] = { { NULL, NULL } };
 
+static void netgame(unsigned players, const uint8_t picks[GAMBA_PADS], unsigned place)
+{
+    (void)picks;
+    (void)place;
+    fainoufaiti_netgame(players);
+}
+
 static void state(state_t *s)
 {
     delphix_state(s);
@@ -53,5 +60,8 @@ const gamba_game_t fainoufaiti_game = {
     .unload = unload,
     .configure = configure,
     .state = state,
+    .players = 3,
+    .netgame = netgame,
+    .netover = fainoufaiti_netover,
     .frame = frame,
 };

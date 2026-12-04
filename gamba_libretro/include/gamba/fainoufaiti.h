@@ -12,3 +12,5 @@ void fainoufaiti_vcl(void);
 void fainoufaiti_create(void);
 int fainoufaiti_frame(const uint16_t *keys, int count, bool arcade);
 void fainoufaiti_state(void *s);
+void fainoufaiti_netgame(unsigned players);
+bool fainoufaiti_netover(void);

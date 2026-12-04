@@ -89,6 +89,14 @@ static void state(state_t *s)
     streetchaves_state(s);
 }
 
+static void netgame(unsigned players, const uint8_t picks[GAMBA_PADS], unsigned place)
+{
+    (void)players;
+    (void)picks;
+    (void)place;
+    streetchaves_netgame();
+}
+
 const gamba_game_t streetchaves_game = {
     .name = "Street Chaves",
     .unit = "ChavesGolpes",
@@ -99,7 +107,7 @@ const gamba_game_t streetchaves_game = {
     .configure = configure,
     .state = state,
     .players = 2,
-    .netgame = streetchaves_netgame,
+    .netgame = netgame,
     .netover = streetchaves_netover,
     .frame = frame,
 };

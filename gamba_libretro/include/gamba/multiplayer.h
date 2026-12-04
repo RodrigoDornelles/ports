@@ -6,15 +6,15 @@
 
 #include "libretro.h"
 
-/* Multiplayer: two machines running one game from the same state and the same
+/* Multiplayer: machines running one game from the same state and the same
  * pads, which the core sends each other over the frontend's netpacket
  * interface (library/multiplayer/). The rules, in Nim (session.nim): who is
  * the host, the handshake, the state the host gives, the pads of each frame,
  * the hash that says the two still agree. The frontend only carries packets:
  * it stops keeping the pads together itself while the interface is set. */
 
-#define GAMBA_PROTOCOL "gamba-2"
-#define GAMBA_VERSION "0.2"
+#define GAMBA_PROTOCOL "gamba-3"
+#define GAMBA_VERSION "0.3"
 #define GAMBA_CORE "CyberGamba"
 
 /* what a frame is, by mp_step: the game's as ever, a frame with the pads the
@@ -71,7 +71,11 @@ const char *gamba_mp_status(void);
 uint8_t *gamba_net_state(size_t *size);
 bool gamba_net_load(const uint8_t *data, size_t size, int level, int arcade);
 uint32_t gamba_net_hash(void);
-void gamba_net_prepare(int level, int arcade);
+void gamba_net_prepare(int level, int arcade, unsigned players, const uint8_t *picks, unsigned place);
+int gamba_net_picks(void);
+const char *gamba_net_pick_label(int i);
+int gamba_net_places(void);
+const char *gamba_net_place_label(int i);
 void gamba_net_end(void);
 bool gamba_net_over(void);
 void gamba_net_log(const char *text);

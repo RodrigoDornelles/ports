@@ -62,3 +62,21 @@ proc fainoufaiti_frame(keys: ptr UncheckedArray[uint16], count: cint, arcade: bo
 ## what the game keeps in Nim: the frame's interval
 proc fainoufaiti_state(s: pointer) {.exportc, cdecl.} =
   state(s, interval)
+
+const fase = 0x46d498'u32    ## the screen: 1 the opening, 2 the selection, 3 the fight, 4 to 6 between its stages and its end
+
+var luta: bool    ## the fight of the netgame has begun
+
+## the match of the netgame is over: its fight over and the opening again
+proc fainoufaiti_netover(): bool {.exportc, cdecl.} =
+  if rd8(fase) == 3: luta = true
+  luta and rd8(fase) == 1
+
+## a netgame: a coin for each who plays and their starts, at the opening, which takes them to the selection
+proc fainoufaiti_netgame(players: cuint) {.exportc, cdecl.} =
+  luta = false
+  x86_heap_reset()
+  for p in 0 .. 2:
+    if (players shr p and 1) == 1: tecla(0x35)
+  for p in 0 .. 2:
+    if (players shr p and 1) == 1: tecla(uint32(0x31 + p))

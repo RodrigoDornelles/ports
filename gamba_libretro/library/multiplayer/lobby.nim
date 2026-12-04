@@ -54,6 +54,10 @@ proc lobby_denied() {.importc, cdecl.}
 proc gamba_net_game_name(): cstring {.importc, cdecl.}
 proc gamba_net_players(): cint {.importc, cdecl.}
 proc gamba_net_version(): cstring {.importc, cdecl.}
+proc gamba_net_picks(): cint {.importc, cdecl.}
+proc gamba_net_pick_label(i: cint): cstring {.importc, cdecl.}
+proc gamba_net_places(): cint {.importc, cdecl.}
+proc gamba_net_place_label(i: cint): cstring {.importc, cdecl.}
 proc mp_now_ms(): uint32 {.importc, cdecl.}
 proc gamba_net_log(text: cstring) {.importc, cdecl.}
 
@@ -61,6 +65,7 @@ var
   enabled = false
   screen = Hidden
   cursor = 0
+  choice = 1                ## in the room's row of buttons, the left one (0) or the right
   before: uint16
   relay = 1                 ## in Handles: Sao Paulo, none in the browser
   rooms: seq[Room]
@@ -142,6 +147,8 @@ var tick = 0              ## frames of the menu, for the pulse of what is chosen
 
 func rgb(r, g, b: int): uint32 = uint32(r or g shl 8 or b shl 16)
 
+let PlayerColors = [rgb(100, 100, 255), rgb(255, 100, 100), rgb(100, 220, 100)]
+
 ## the chosen one pulses as the resolution screen's does
 proc pulse(): uint32 =
   let v = if tick <= 5: 255 elif tick <= 10: 225 else: 195
@@ -213,13 +220,33 @@ proc ended() =
 
 ## what a room says on the right: where it is played from and how many are in, or why not to join
 ## the room, with its main button chosen: START for the host, READY for the guest
+## a choice's label, centered at x and never moving; its arrows come beside it when it is the one in hand
+proc choose(x, y: int, label: string, mine: bool) =
+  text(x, y, 9, if mine: rgb(255, 255, 255) else: rgb(200, 200, 120), label)
+  if mine:
+    let half = int(lobby_text_width(9, cstring(label))) div 2 + 10
+    text(x - half, y, 9, rgb(255, 255, 255), "<")
+    text(x + half, y, 9, rgb(255, 255, 255), ">")
+
+type RoomRow = enum Own, Kick, Place, Buttons
+
+## what the room's cursor goes through: the host's own pick, the clients (A sends one away),
+## the place, the buttons; a guest's own pick and the buttons
+proc roomRows(): seq[(RoomRow, int)] =
+  if gamba_net_picks() > 0: result.add (Own, mySlot())
+  if isHost():
+    for p in 1 ..< slots(): result.add (Kick, p)
+  if isHost() and gamba_net_places() > 0: result.add (Place, 0)
+  result.add (Buttons, 0)
+
 proc enterLobby() =
   go Lobby
-  cursor = if isHost(): 2 else: 1
+  cursor = roomRows().high
+  choice = 1
 
 proc roomNote(r: Room): string =
   case r.status
-  of Ok: r.server & "  " & $r.players & "/2"
+  of Ok: r.server & "  " & $r.players & "/" & $gamba_net_players()
   of OtherGame: "OUTRO JOGO"
   of OtherVersion: "OUTRA VERS\xC3O"
   of Password: "COM SENHA"
@@ -316,41 +343,66 @@ proc menu(raw: uint16): bool =
     button(200, 195, "VOLTAR", Chosen)
   of Lobby:
     let host = isHost()
-    let guest = inLobby()
-    let ready = guestIsReady()
-    # the buttons: VOLTAR, the host's EXPULSAR and COME\xC7AR, or the guest's PRONTO
-    let buttons = if host: 3 else: 2
-    cursor = clamp(cursor + int(hit(Right)) - int(hit(Left)), 0, buttons - 1)
-    if back or (confirm and cursor == 0):
+    let rows = roomRows()
+    cursor = clamp(cursor + step, 0, rows.high)
+    let (kind, who) = rows[cursor]
+    let move = int(hit(Right)) - int(hit(Left))
+    case kind
+    of Own: pick(slotPick(who) + move)
+    of Place: choosePlace(placeChosen() + move)
+    of Buttons: choice = clamp(choice + move, 0, 1)
+    of Kick: discard
+    if back or (confirm and kind == Buttons and choice == 0):
       lobby_leave()
       member = false
       go Main
     elif confirm:
-      if not host: markReady(not ready)
-      elif cursor == 1 and guest: kickGuest()
-      elif cursor == 2 and guest and ready: startMatch()
-      else: lobby_denied()
+      case kind
+      of Buttons:
+        if not host: markReady(not slotReady(mySlot()))
+        elif canStart(): startMatch()
+        else: lobby_denied()
+      of Kick:
+        if slotHere(who): kickSlot(who) else: lobby_denied()
+      else: discard
     begin()
-    for p in 0 .. 1:
-      let x = 30 + 180 * p
-      let here = p == 0 or guest
-      let color = if not here: rgb(70, 70, 70) elif p == 0: rgb(100, 100, 255) else: rgb(255, 100, 100)
-      framed(x, 60, x + 160, 150, if p == 1 and ready: rgb(120, 255, 120) else: color)
-      text(x + 10, 66, 8, color, if p == 0: "1P" else: "2P", 0)
+    for p in 0 ..< slots():
+      let y = 40 + 46 * p
+      let here = slotHere(p)
+      let ok = p == 0 or slotReady(p)
+      let focus = rows[cursor] in [(Kick, p), (Own, p)]
+      let color = if here: PlayerColors[p] else: rgb(70, 70, 70)
+      framed(20, y, 380, y + 38, if focus: pulse() elif here: rgb(150, 150, 150) else: rgb(60, 60, 60))
+      lobby_box(cint(20), cint(y), cint(26), cint(y + 38), color, true)
+      text(40, y + 12, 9, color, $(p + 1) & "P", 0)
       if here:
-        text(x + 80, 92, 12, rgb(255, 255, 255), if p == 0: hostName() else: guestName())
-        let status = if p == 0: "HOST" elif ready: "PRONTO" else: "N\xC3O PRONTO"
-        text(x + 80, 124, 9, if p == 1 and ready: rgb(120, 255, 120) else: rgb(150, 150, 150), status)
+        text(80, y + 9, 12, rgb(255, 255, 255), slotName(p), 0)
+        if gamba_net_picks() > 0:
+          let mine = rows[cursor] == (Own, p)
+          let label = $gamba_net_pick_label(cint(slotPick(p)))
+          choose(225, y + 13, label, mine)
+        let status =
+          if focus and rows[cursor][0] == Kick: "EXPULSAR" elif p == 0: "HOST" elif ok: "PRONTO" else: "N\xC3O PRONTO"
+        let shade = if focus and rows[cursor][0] == Kick: rgb(255, 100, 100) elif ok and p > 0: rgb(120, 255, 120) else: rgb(150, 150, 150)
+        text(364, y + 13, 9, shade, status, 2)
       else:
-        text(x + 80, 100, 10, rgb(100, 100, 100), "AGUARDANDO...")
+        text(80, y + 13, 10, rgb(100, 100, 100), "AGUARDANDO...", 0)
+    var y = 40 + 46 * slots() + 10
+    if gamba_net_places() > 0:
+      let mine = rows[cursor][0] == Place
+      let label = $gamba_net_place_label(cint(placeChosen()))
+      framed(20, y - 2, 380, y + 36, if mine: pulse() else: rgb(150, 150, 150))
+      text(40, y + 11, 9, rgb(150, 150, 150), "CEN\xC1RIO", 0)
+      choose(240, y + 11, label, mine)
+      y += 56
+    let onButtons = rows[cursor][0] == Buttons
     if host:
-      button(75, 195, "VOLTAR", if cursor == 0: Chosen else: Idle, 110)
-      button(200, 195, "EXPULSAR", look(cursor == 1, guest), 110)
-      button(325, 195, "COME\xC7AR", look(cursor == 2, guest and ready), 110)
+      button(110, y, "VOLTAR", look(onButtons and choice == 0, true), 130)
+      button(290, y, "COME\xC7AR", look(onButtons and choice == 1, canStart()), 130)
     else:
-      button(110, 195, "VOLTAR", if cursor == 0: Chosen else: Idle, 130)
-      button(290, 195, if ready: "CANCELAR" else: "PRONTO", if cursor == 1: Chosen else: Idle, 130)
-    hint(false)
+      button(110, y, "VOLTAR", look(onButtons and choice == 0, true), 130)
+      button(290, y, if slotReady(mySlot()): "CANCELAR" else: "PRONTO", look(onButtons and choice == 1, true), 130)
+    hint(not (kind in {Own, Place}))
   of Notice:
     if confirm or back or mp_now_ms() - since > 2500: go Main
     begin()

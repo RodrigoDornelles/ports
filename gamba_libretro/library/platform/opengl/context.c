@@ -343,6 +343,22 @@ static void put_overlay(const surface_t *s)
     gles_draw(0x0005, corners, 4, &d);
 }
 
+/* a frame with no game frame in it (the room's menu): black, the canvas over it, opaque where it was drawn */
+bool opengl_menu(const surface_t *s)
+{
+    if (!ready)
+        return false;
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)hw.get_current_framebuffer());
+    glViewport(0, 0, s->w, s->h);
+    glDisable(GL_SCISSOR_TEST);
+    gles_clear(0x4100, (const float[4]){ 0, 0, 0, 1 });
+    primed = false;
+    swapped = true;
+    put_overlay(s);
+    finish();
+    return true;
+}
+
 bool opengl_frame_end(const surface_t *s)
 {
     if (!ready)
