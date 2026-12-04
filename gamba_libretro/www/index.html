@@ -19,63 +19,16 @@
           <span>Player name</span>
           <input id="nick" name="nick" type="text" maxlength="15" autocomplete="nickname" spellcheck="false" placeholder="Player">
         </label>
-        <label class="field" data-game="streetchaves">
-          <span>Difficulty</span>
-          <select name="gamba-level">
-            <option value="original" selected>Saved</option>
-            <option value="very easy">Very easy</option>
-            <option value="easy">Easy</option>
-            <option value="normal">Normal</option>
-            <option value="hard">Hard</option>
-            <option value="very hard">Very hard</option>
-          </select>
-        </label>
-        <label class="field" data-game="streetchaves">
-          <span>Coins</span>
-          <select name="gamba-arcade">
-            <option value="enabled">Needed</option>
-            <option value="disabled">Free play</option>
-          </select>
-        </label>
-        <label class="field" data-game="streetchaves">
+        <label class="field">
           <span>Resolution</span>
-          <select name="streetchaves-resolution">
-            <option value="400x300">400x300</option>
-          </select>
+          <select disabled><option>Original</option></select>
         </label>
-        <label class="field" data-game="chavesarena">
-          <span>Resolution</span>
-          <select name="gamba-resolution">
-            <option value="original" selected>Original</option>
-            <option value="854x480">854x480</option>
-            <option value="1280x720">1280x720</option>
-            <option value="1920x1080">1920x1080</option>
-          </select>
+        <label class="field">
+          <span>Ratio</span>
+          <select disabled><option>4:3</option></select>
         </label>
         <button type="submit" class="go">Play</button>
       </div>
-      <details class="graphics" data-game="streetchaves">
-        <summary>More</summary>
-        <div class="options">
-          <label class="field">
-            <span>Language</span>
-            <select name="streetchaves-language">
-              <option value="auto">Game's setting</option>
-              <option value="portugues">Português</option>
-              <option value="espanol">Español</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Debug</span>
-            <select name="streetchaves-debug">
-              <option value="0">Off</option>
-              <option value="1">The author's</option>
-              <option value="2">The core's</option>
-            </select>
-          </label>
-        </div>
-      </details>
-
       <fieldset class="games" id="games">
         <legend class="sr-only">Game</legend>
       </fieldset>
@@ -172,14 +125,12 @@
       else if (field instanceof HTMLSelectElement && [...field.options].some((o) => o.value === value)) field.value = value;
     }
 
-    /* what only some games have: their options, a name for the multiplayer ones */
+    /* the name is for the multiplayer games only, the others leave it disabled */
     function syncGame() {
       const game = games.find((g) => g.id === form.elements.game.value);
-      for (const field of form.querySelectorAll('[data-game], [data-tag]')) {
-        const on = field.dataset.game ? field.dataset.game === game?.id : game?.tags.includes(field.dataset.tag);
-        field.hidden = !on;
-        for (const control of field.querySelectorAll('input, select')) control.disabled = !on;
-      }
+      for (const field of form.querySelectorAll('[data-tag]'))
+        for (const control of field.querySelectorAll('input, select'))
+          control.disabled = !game?.tags.includes(field.dataset.tag);
     }
     syncGame();
     form.addEventListener('change', () => { syncGame(); store(); });

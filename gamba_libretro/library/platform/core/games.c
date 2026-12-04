@@ -26,12 +26,8 @@ const gamba_game_t *gamba_detect(const uint8_t *exe, size_t size)
     return NULL;
 }
 
-const struct retro_variable gamba_options[] = {
-    { "gamba-resolution", "Resolution (Chaves Arena, on restart); original|854x480|1280x720|1920x1080" },
-    { "gamba-level", "Difficulty; original|very easy|easy|normal|hard|very hard" },
-    { "gamba-arcade", "Arcade (a coin to start); enabled|disabled" },
-    { NULL, NULL },
-};
+/* no core options for now: the games run on their defaults */
+const struct retro_variable gamba_options[] = { { NULL, NULL } };
 
 static int net_level = -1, net_arcade = -1;
 
