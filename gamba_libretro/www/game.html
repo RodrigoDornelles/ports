@@ -90,8 +90,8 @@
         canvas,
         core: 'gamba_libretro.js',
         content: document.querySelector('meta[name="cybergamba:content"]').content,
-        /* X and Y on C and V, the keys of the four buttons in 2004 (Z X C V) */
-        config: { input_player1_x: 'c', input_player1_y: 'v' },
+        /* the keys of the buttons in 2004, in a row (Z X C V B N): B A X Y L R */
+        config: { input_player1_x: 'c', input_player1_y: 'v', input_player1_l: 'b', input_player1_r: 'n' },
         options: coreOptions(),
         nick: hashParams().get('nick') || '',
         progress: (loaded, total) => {
