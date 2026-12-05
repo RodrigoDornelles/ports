@@ -11,6 +11,9 @@ import ../unit/[chavesvar, chavestexto, chavescentrox], ../assembly/lifted
 
 proc linha(i: Integer): string = $Lines(MemoTexto, i)
 
+## gamba-credits disabled: no coin is asked for and the credits are not shown
+var semcreditos* = false
+
 ## over every screen but the settings
 proc sobreposicao() =
   if tela == 2 or tela == 3: return

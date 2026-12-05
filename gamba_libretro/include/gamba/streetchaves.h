@@ -26,8 +26,8 @@ const char *texts_line(int language, int memo, size_t index);
 /* library/game/streetchaves/streetchaves.nim */
 void streetchaves_create(void);
 void streetchaves_nivel(int nivel);
+void streetchaves_credits(bool on);
 int streetchaves_frame(const uint16_t *keys, int count);
-int streetchaves_start(int player, uint16_t *keys);
 int streetchaves_tela(void);
 int streetchaves_back(void);
 void streetchaves_state(void *s);

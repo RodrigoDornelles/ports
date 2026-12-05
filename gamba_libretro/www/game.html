@@ -88,7 +88,7 @@
         content: document.querySelector('meta[name="cybergamba:content"]').content,
         /* the keys of the buttons in 2004, in a row (Z X C V B N): B A X Y L R */
         config: { input_player1_x: 'c', input_player1_y: 'v', input_player1_l: 'b', input_player1_r: 'n' },
-        options: coreOptions(),
+        options: { 'gamba-credits': 'disabled', ...coreOptions() },
         nick: hashParams().get('nick') || '',
         progress: (loaded, total) => {
           if (total) status.textContent = `Loading ${title}... ${Math.min(100, Math.round(loaded * 100 / total))}%`;

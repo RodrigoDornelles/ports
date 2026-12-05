@@ -26,15 +26,14 @@ const gamba_game_t *gamba_detect(const uint8_t *exe, size_t size)
     return NULL;
 }
 
-/* no core options for now: the games run on their defaults */
-const struct retro_variable gamba_options[] = { { NULL, NULL } };
+const struct retro_variable gamba_options[] = { { "gamba-credits", "Credits; enabled|disabled" }, { NULL, NULL } };
 
-static int net_level = -1, net_arcade = -1;
+static int net_level = -1, net_credits = -1;
 
-void gamba_net_options(int level, int arcade)
+void gamba_net_options(int level, int credits)
 {
     net_level = level;
-    net_arcade = arcade;
+    net_credits = credits;
 }
 
 int gamba_level(void)
@@ -49,10 +48,10 @@ int gamba_level(void)
     return 0;
 }
 
-bool gamba_arcade(void)
+bool gamba_credits(void)
 {
-    if (net_arcade >= 0)
-        return net_arcade;
-    const char *v = gamba_option("gamba-arcade");
+    if (net_credits >= 0)
+        return net_credits;
+    const char *v = gamba_option("gamba-credits");
     return !v || strcasecmp(v, "disabled");
 }

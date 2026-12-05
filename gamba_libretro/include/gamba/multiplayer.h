@@ -71,9 +71,9 @@ const char *gamba_mp_status(void);
 
 /* the core's, for the session (platform/core/libretro.c) */
 uint8_t *gamba_net_state(size_t *size);
-bool gamba_net_load(const uint8_t *data, size_t size, int level, int arcade);
+bool gamba_net_load(const uint8_t *data, size_t size, int level, int credits);
 uint32_t gamba_net_hash(void);
-void gamba_net_prepare(int level, int arcade, unsigned players, const uint8_t *picks, unsigned place);
+void gamba_net_prepare(int level, int credits, unsigned players, const uint8_t *picks, unsigned place);
 int gamba_net_picks(void);
 const char *gamba_net_pick_label(int i);
 int gamba_net_places(void);
@@ -83,5 +83,5 @@ bool gamba_net_over(void);
 void gamba_net_log(const char *text);
 int gamba_net_game(void);
 int gamba_net_level(void);
-int gamba_net_arcade(void);
+int gamba_net_credits(void);
 const char *gamba_net_username(void);

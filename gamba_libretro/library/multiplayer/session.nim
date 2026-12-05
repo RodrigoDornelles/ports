@@ -55,16 +55,16 @@ proc mp_send(to: uint16, buf: pointer, len: csize_t) {.importc, cdecl.}
 proc mp_poll_receive() {.importc, cdecl.}
 proc mp_now_ms(): uint32 {.importc, cdecl.}
 proc gamba_net_state(size: var csize_t): ptr UncheckedArray[byte] {.importc, cdecl.}
-proc gamba_net_load(data: pointer, size: csize_t, level, arcade: cint): bool {.importc, cdecl.}
+proc gamba_net_load(data: pointer, size: csize_t, level, credits: cint): bool {.importc, cdecl.}
 proc gamba_net_hash(): uint32 {.importc, cdecl.}
-proc gamba_net_prepare(level, arcade: cint, players: cuint, picks: ptr uint8, place: cuint) {.importc, cdecl.}
+proc gamba_net_prepare(level, credits: cint, players: cuint, picks: ptr uint8, place: cuint) {.importc, cdecl.}
 proc gamba_net_picks(): cint {.importc, cdecl.}
 proc gamba_net_places(): cint {.importc, cdecl.}
 proc gamba_net_end() {.importc, cdecl.}
 proc gamba_net_game(): cint {.importc, cdecl.}
 proc gamba_net_players(): cint {.importc, cdecl.}
 proc gamba_net_level(): cint {.importc, cdecl.}
-proc gamba_net_arcade(): cint {.importc, cdecl.}
+proc gamba_net_credits(): cint {.importc, cdecl.}
 proc gamba_net_username(): cstring {.importc, cdecl.}
 proc gamba_net_log(text: cstring) {.importc, cdecl.}
 proc gamba_net_over(): bool {.importc, cdecl.}
@@ -191,7 +191,7 @@ proc leave(reason: string) =
 ## the state, to the clients, in chunks of what a packet may hold
 proc giveState(first: bool) =
   var level = gamba_net_level()
-  var coins = gamba_net_arcade()
+  var coins = gamba_net_credits()
   if first:
     var mask = 1'u32
     for p in 1 ..< count:

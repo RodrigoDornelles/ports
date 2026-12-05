@@ -8,21 +8,23 @@
  * confirm and X or Y go back (streetchaves_back), and on the opening L opens
  * the settings and R the keys (F1 and F2); in the fight L shows the moves (G)
  * and R pauses (P). SELECT puts a coin in
- * and START starts its player, which needs one; with gamba-arcade disabled
- * START puts it in (streetchaves_start) and starts where a player may
- * enter. */
+ * and START starts its player, which needs one; with gamba-credits disabled
+ * there are no coins to put in nor credits shown, and A or B start it too
+ * where a player may enter (the opening, the selection, the fight and the
+ * continue). */
 
-static bool arcade;
+static bool credits;
 
 static const struct retro_variable options[] = { { NULL, NULL } };
 
-/* gamba-level in place of the Nivel (1 to 8) the game saved, and gamba-arcade */
+/* gamba-level in place of the Nivel (1 to 8) the game saved, and gamba-credits */
 static void configure(void)
 {
     static const int nivel[6] = { 0, 1, 2, 4, 6, 8 };
     if (gamba_level())
         streetchaves_nivel(nivel[gamba_level()]);
-    arcade = gamba_arcade();
+    credits = gamba_credits();
+    streetchaves_credits(credits);
 }
 
 static bool load(const uint8_t *exe, size_t size)
@@ -60,15 +62,13 @@ static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_P
     bool menu = streetchaves_tela() != 7;
     for (unsigned p = 0; p < 2; p++) {
         dx_input_player(p, states(held[p], menu));
-        if (GAMBA_PRESSED(pressed[p], START)) {
-            if (arcade)
-                keys[count++] = (uint16_t)('1' + p);
-            else
-                count += streetchaves_start((int)p + 1, keys + count);
-        }
-        if (arcade && GAMBA_PRESSED(pressed[p], SELECT))
-            keys[count++] = '5';
         int tela = streetchaves_tela();
+        bool enter = !credits && (tela == 1 || tela == 4 || tela == 7 || tela == 9) &&
+            (GAMBA_PRESSED(pressed[p], A) || GAMBA_PRESSED(pressed[p], B));
+        if (GAMBA_PRESSED(pressed[p], START) || enter)
+            keys[count++] = (uint16_t)('1' + p);
+        if (credits && GAMBA_PRESSED(pressed[p], SELECT))
+            keys[count++] = '5';
         if (GAMBA_PRESSED(pressed[p], L) && (tela == 1 || tela == 2))
             keys[count++] = 0x70; /* F1: the settings, in and out */
         else if (GAMBA_PRESSED(pressed[p], L) && tela == 7)
