@@ -16,6 +16,15 @@ proc streetchaves_nivel(nivel: cint) {.exportc, cdecl.} =
 proc streetchaves_credits(on: bool) {.exportc, cdecl.} =
   semcreditos = not on
 
+## the settings' last row only says what the core's option is: the cursor
+## skips it (the original's wraps to it from the first row and past the one before)
+var opcaoantes = 1
+proc contarcreditos() =
+  mostrarcreditos := (if semcreditos: 0 else: 1)
+  if tela == 2 and opcao == 12:
+    opcao := (if opcaoantes == 11: 1 else: 11)
+  opcaoantes = int(opcao)
+
 ## the screen: 0 the resolution, 7 the fight, out of which the screens read
 ## only the first button
 proc streetchaves_tela(): cint {.exportc, cdecl.} =
@@ -33,11 +42,14 @@ proc streetchaves_back(): cint {.exportc, cdecl.} =
 ## if DXTimer1 is on; its interval, the ms the frame lasts
 proc streetchaves_frame(keys: ptr UncheckedArray[uint16], count: cint): cint {.exportc, cdecl.} =
   if semcreditos and creditos < 9: creditos := 9
+  contarcreditos()
   for i in 0 ..< count:
     let antes = tela
     FormKeyDown(Word(keys[i]))
     if tela != antes: desviar()
+  contarcreditos()
   if TimerEnabled: DXTimer1Timer()
+  contarcreditos()
   TimerInterval
 
 proc state_saving(s: pointer): bool {.importc, cdecl.}

@@ -28,8 +28,14 @@ proc nome(texto: string, tamanho, cor: uint32): string =
   if tamanho != 12 or tela != 7 or not mp_active() or $mp_name(cint(p)) == "": return texto
   $mp_name(cint(p))
 
+## the settings' Mostrar Creditos, which the core's option gives and nobody sets: all of it grey,
+## the value it has a lighter one (the original paints it blue)
+proc creditos(x: int32, cor: uint32): uint32 =
+  if cor == 0xff8282'u32 and x > 100: uint32(RGB(170, 170, 170)) else: uint32(RGB(100, 100, 100))
+
 proc hookTexto() {.cdecl.} =
-  texto(int32(edx[]), int32(ecx[]), nome(str(arg(3)), arg(1), arg(0)), char(arg(2) and 0xff), int32(arg(1)), TColor(arg(0)))
+  let cor = if tela == 2 and int32(ecx[]) == 225: creditos(int32(edx[]), arg(0)) else: arg(0)
+  texto(int32(edx[]), int32(ecx[]), nome(str(arg(3)), arg(1), cor), char(arg(2) and 0xff), int32(arg(1)), TColor(cor))
   drop(16)
 
 proc hookZerardados() {.cdecl.} =

@@ -25,7 +25,7 @@ proc sobreposicao() =
     dec mostravelocidade
   if mostrarnivel == 1:
     texto(200, 285, linha(18) & IntToStr(niveljogo), 'c', 10, RGB(255, 255, 255))
-  if mostrarcreditos == 1 and not semcreditos:
+  if mostrarcreditos == 1:
     texto(300, 285, linha(19), '-', 10, RGB(255, 255, 255))
     texto(395, 285, IntToStr(creditos), 'e', 10, RGB(255, 255, 255))
   if desafiante > 0 and tela == 7:
