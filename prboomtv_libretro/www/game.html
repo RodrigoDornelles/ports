@@ -51,16 +51,12 @@
 
   <script src="../retroarch/gamepadzilla.js" defer></script>
 
+  <script src="cache.js"></script>
+
   <script type="module">
     /* installed or not, the game is kept on this device for the next start;
      * the first time, the worker also takes what loaded before it */
-    navigator.serviceWorker?.register('sw.js')
-      .then(() => navigator.serviceWorker.ready)
-      .then((registration) => registration.active.postMessage({
-        cache: [location.href.split('#')[0],
-                ...performance.getEntriesByType('resource').map((entry) => entry.name)],
-      }))
-      .catch((e) => console.warn('[prboomtv] cache:', e));
+    keepCache('prboomtv', '../build.txt');
 
     import { play, hashParams, coreOptions, loadOptions } from '../retroarch/player.js';
 
