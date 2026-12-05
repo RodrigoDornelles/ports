@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+{{> head}}
+</head>
+<body>
+  <main>
+{{> header}}
+    <p class="lead">The fan-made games of the vila, the Cybergamba ones of the 2000s, in the browser: the originals, run as they were written.</p>
+
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tab-play" aria-controls="launch" aria-selected="true">Play</button>
+      <button type="button" role="tab" id="tab-download" aria-controls="pack" aria-selected="false">Download</button>
+    </div>
+
+    <form id="launch" role="tabpanel" aria-labelledby="tab-play">
+      <div class="bar even">
+        <label class="field grow" data-tag="multiplayer">
+          <span>Player name</span>
+          <input id="nick" name="nick" type="text" maxlength="15" autocomplete="nickname" spellcheck="false" placeholder="Player">
+        </label>
+        <label class="field">
+          <span>Resolution</span>
+          <select disabled><option>Original</option></select>
+        </label>
+        <label class="field">
+          <span>Ratio</span>
+          <select disabled><option>4:3</option></select>
+        </label>
+        <button type="submit" class="go">Play</button>
+      </div>
+      <fieldset class="games" id="games">
+        <legend class="sr-only">Game</legend>
+      </fieldset>
+    </form>
+
+    <form id="pack" role="tabpanel" aria-labelledby="tab-download" hidden>
+      <div class="bar">
+        <label class="field grow">
+          <span>What</span>
+          <select id="system" name="system">
+            <optgroup label="The games" id="pack-games"></optgroup>
+            <optgroup label="The RetroArch core">
+              <option value="x86_64">x86_64 (.zip)</option>
+              <option value="armhf">ARM (.zip)</option>
+              <option value="aarch64">ARM64 (.zip)</option>
+            </optgroup>
+          </select>
+        </label>
+        <button type="submit" class="go">Download</button>
+      </div>
+      <p class="status" id="pack-status" role="status"></p>
+    </form>
+  </main>
+
+  <script type="module">
+    import { watchLobby } from '../retroarch/player.js';
+
+    const form = document.getElementById('launch');
+    const KEY = 'cybergamba.launch';
+    const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } };
+    /* every field, also the ones of another game, which are disabled */
+    const store = () => {
+      const values = {};
+      for (const field of form.elements) {
+        if (!field.name || (field.type === 'radio' && !field.checked)) continue;
+        values[field.name] = field.value;
+      }
+      try { localStorage.setItem(KEY, JSON.stringify(values)); } catch {}
+    };
+
+    /* the tabs: Play, and Download, which #download opens */
+    const tabs = { play: document.getElementById('tab-play'), download: document.getElementById('tab-download') };
+    function showTab(name) {
+      for (const [key, tab] of Object.entries(tabs)) {
+        tab.setAttribute('aria-selected', String(key === name));
+        document.getElementById(tab.getAttribute('aria-controls')).hidden = key !== name;
+      }
+    }
+    for (const [key, tab] of Object.entries(tabs))
+      tab.addEventListener('click', () => { showTab(key); history.replaceState(null, '', key === 'play' ? '#' : `#${key}`); });
+    if (location.hash.slice(1) in tabs) showTab(location.hash.slice(1));
+
+    /* the games of games.json (the build's list: id, title, content, banner, tags) */
+    const games = await (await fetch('games.json')).json();
+    const list = document.getElementById('games');
+    for (const [i, game] of games.entries()) {
+      const card = document.createElement('label');
+      card.className = 'game';
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'game';
+      input.value = game.id;
+      input.checked = i === 0;
+      const art = document.createElement('img');
+      art.className = 'banner';
+      art.alt = '';
+      art.loading = 'lazy';
+      if (game.banner) art.src = game.banner;
+      const title = document.createElement('strong');
+      title.textContent = game.title;
+      const tags = document.createElement('span');
+      tags.className = 'tags';
+      for (const text of game.tags) {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = text;
+        tags.append(tag);
+      }
+      card.append(input, art, title, tags);
+      card.addEventListener('dblclick', () => form.requestSubmit());
+      list.append(card);
+      const file = new URL(game.content).pathname.split('.').pop();
+      document.getElementById('pack-games').append(new Option(`${game.title} (.${file})`, `game:${game.id}`));
+    }
+
+    for (const [key, value] of Object.entries(load())) {
+      const field = form.elements.namedItem(key);
+      const radios = field instanceof RadioNodeList ? [...field]
+        : field?.type === 'radio' ? [field] : null;
+      if (radios) {
+        const radio = radios.find((r) => r.value === value);
+        if (radio) radio.checked = true;
+      } else if (field instanceof HTMLInputElement) field.value = value;
+      else if (field instanceof HTMLSelectElement && [...field.options].some((o) => o.value === value)) field.value = value;
+    }
+
+    /* the name is for the multiplayer games only, the others leave it disabled */
+    function syncGame() {
+      const game = games.find((g) => g.id === form.elements.game.value);
+      for (const field of form.querySelectorAll('[data-tag]'))
+        for (const control of field.querySelectorAll('input, select'))
+          control.disabled = !game?.tags.includes(field.dataset.tag);
+    }
+    syncGame();
+    form.addEventListener('change', () => { syncGame(); store(); });
+    form.elements.nick.addEventListener('input', store);
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      store();
+      const data = new FormData(form);
+      const game = data.get('game');
+      data.delete('game');
+      /* only what differs from the core's defaults, the fields' own */
+      const params = new URLSearchParams();
+      for (const [key, value] of data) {
+        const field = form.elements.namedItem(key);
+        const fallback = field instanceof HTMLSelectElement
+          ? ([...field.options].find((o) => o.defaultSelected) ?? field.options[0]).value : '';
+        const text = String(value).trim();
+        if (text && text !== fallback) params.set(key, text);
+      }
+      location.href = `${game}.html` + (params.size ? `#${params}` : '');
+    });
+
+    /* the download: a game as hosted; the cores are not published yet */
+    document.getElementById('pack').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const what = document.getElementById('system').value;
+      const say = document.getElementById('pack-status');
+      const game = games.find((g) => `game:${g.id}` === what);
+      if (game) {
+        say.classList.remove('error');
+        say.textContent = '';
+        location.href = game.content;
+        return;
+      }
+      say.textContent = 'The core downloads are not available yet.';
+      say.classList.add('error');
+    });
+
+    /* who is playing: the rooms the core's hosts announce */
+    const online = document.getElementById('online');
+    const onlineText = document.getElementById('online-text');
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    watchLobby('CyberGamba', (rooms) => {
+      const players = rooms.reduce((sum, room) => sum + room.players, 0);
+      online.classList.toggle('live', players > 0);
+      onlineText.textContent = players
+        ? `${plural(players, 'player', 'players')} online in ${plural(rooms.length, 'room', 'rooms')}`
+        : 'No rooms open right now';
+    }).catch((e) => {
+      console.warn('[cybergamba] lobby:', e);
+      online.hidden = true;
+    });
+  </script>
+</body>
+</html>

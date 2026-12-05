@@ -26,6 +26,12 @@ foreach(source www/site.css assets/favicon.ico assets/favicon-16x16.png assets/f
 endforeach()
 add_custom_target(dopo_site ALL DEPENDS ${dopo_site_outputs})
 
+# the date of the build, build.txt at the root of the site, written at every
+# build for the workers (www/sw.js) to empty the caches of an older one
+add_custom_target(dopo_build_stamp ALL
+    COMMAND "${CMAKE_COMMAND}" "-DOUTPUT=${PORTS_DIST}/build.txt" -P "${CMAKE_CURRENT_LIST_DIR}/stamp.cmake"
+    VERBATIM)
+
 # renders template into output; the rest is passed to www.nim: more
 # --partials dirs, --data files and key=value
 function(dopo_www_page output template)
