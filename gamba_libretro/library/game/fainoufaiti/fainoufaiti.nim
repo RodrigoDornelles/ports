@@ -9,7 +9,7 @@ const
   name* = "Fainou Faiti"
   form = 0x50000000'u32
   form1 = 0x46d484'u32      ## the unit's Form1
-  credits = 0x46fcc4'u32    ## the coins put in
+  coins = 0x46fcc4'u32      ## the coins put in
   top = 0x10f000'u32        ## the stack the events start on
   key = 0x10f800'u32        ## FormKeyDown's Key
 
@@ -49,12 +49,12 @@ proc fainoufaiti_create() {.exportc, cdecl.} =
   evento(FormCreate, form, 0)
 
 ## a frame of the frontend: the keys pressed since the last to FormKeyDown
-## (a start with no coin in puts one in first unless arcade), then OnTimer
-## if DXTimer1 runs; its interval, the ms the frame lasts
-proc fainoufaiti_frame(keys: ptr UncheckedArray[uint16], count: cint, arcade: bool): cint {.exportc, cdecl.} =
+## (with no credits the coins never run out), then OnTimer if DXTimer1 runs;
+## its interval, the ms the frame lasts
+proc fainoufaiti_frame(keys: ptr UncheckedArray[uint16], count: cint, credits: bool): cint {.exportc, cdecl.} =
   x86_heap_reset()
+  if not credits and rd8(coins) < 9: wr8(coins, 9)
   for i in 0 ..< count:
-    if not arcade and keys[i] in 0x31'u16 .. 0x33'u16 and rd8(credits) == 0: tecla(0x35)
     tecla(uint32(keys[i]))
   if vcl_timer(interval): evento(DXTimer1Timer, 0, 0)
   interval

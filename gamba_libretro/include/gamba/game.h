@@ -62,16 +62,17 @@ void gamba_NimMain(void);
 const gamba_game_t *gamba_detect(const uint8_t *exe, size_t size);
 extern const gamba_game_t *const gamba_games[];
 
-/* the options every game reads its way, none for now: gamba-resolution,
- * gamba-level (0 the game's own, 1 very easy to 5 very hard) and gamba-arcade
- * are read but unset, so their defaults hold */
+/* the options every game reads its way: gamba-credits, and gamba-resolution
+ * and gamba-level (0 the game's own, 1 very easy to 5 very hard), which are
+ * read but unset, so their defaults hold */
 extern const struct retro_variable gamba_options[];
 int gamba_level(void);
 /* the host's levels and coins for a session's sake, which the options of the machine give way to (-1: the options') */
-void gamba_net_options(int level, int arcade);
+void gamba_net_options(int level, int credits);
 
-/* gamba-arcade: a coin is needed to start (the default) or it is not */
-bool gamba_arcade(void);
+/* gamba-credits: a coin is needed to start and the credits are shown (the
+ * default), or neither is */
+bool gamba_credits(void);
 
 /* the frontend's, for the games: an option's value (NULL if unset) */
 const char *gamba_option(const char *key);

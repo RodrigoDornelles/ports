@@ -13,6 +13,9 @@ proc streetchaves_create() {.exportc, cdecl.} =
 proc streetchaves_nivel(nivel: cint) {.exportc, cdecl.} =
   niveljogo := Byte(clamp(nivel, 1, 8))
 
+proc streetchaves_credits(on: bool) {.exportc, cdecl.} =
+  semcreditos = not on
+
 ## the screen: 0 the resolution, 7 the fight, out of which the screens read
 ## only the first button
 proc streetchaves_tela(): cint {.exportc, cdecl.} =
@@ -29,25 +32,13 @@ proc streetchaves_back(): cint {.exportc, cdecl.} =
 ## a frame of the frontend: the keys pressed since the last, then OnTimer
 ## if DXTimer1 is on; its interval, the ms the frame lasts
 proc streetchaves_frame(keys: ptr UncheckedArray[uint16], count: cint): cint {.exportc, cdecl.} =
+  if semcreditos and creditos < 9: creditos := 9
   for i in 0 ..< count:
     let antes = tela
     FormKeyDown(Word(keys[i]))
     if tela != antes: desviar()
   if TimerEnabled: DXTimer1Timer()
   TimerInterval
-
-## the keys of the frontend's pad that put a coin in and start: only on the
-## screens where 1 or 2 enter (FormKeyDown) and for a player not in the game,
-## the coin only when there is no credit
-proc streetchaves_start(p: cint, keys: ptr UncheckedArray[uint16]): cint {.exportc, cdecl.} =
-  let aberta = tela == 1 or (tela == 4 and at(Byte, 0x4b44e0) == 0) or
-    (tela == 7 and at(Byte, 0x4b44e0) == 0) or (tela == 9 and tempo > 0 and quadros > 0)
-  if jogador[p].jogando != 0 or not aberta: return 0
-  if creditos == 0:
-    keys[result] = uint16('5')
-    inc result
-  keys[result] = uint16(if p == 1: '1' else: '2')
-  inc result
 
 proc state_saving(s: pointer): bool {.importc, cdecl.}
 

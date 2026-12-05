@@ -29,7 +29,7 @@ The font is [Comic Relief](https://github.com/loudifier/Comic-Relief) (OFL), met
 
 ## State
 
-The game runs its resolution screen, its opening, the fighter selection and the one player ladder, then stops at the screens not ported yet. The pads play as the 2004 keyboard did: B light punch, A light kick, X strong punch, Y strong kick; out of the fight A or B confirm and X or Y go back; on the opening L opens the settings (the original's F1) and R the keys (F2), and again to leave; in the fight L shows the moves and powers (G, pausing) and R pauses (P), again to go on. SELECT puts a coin in and START starts its player, which needs one. The core has no options for now.
+The game runs its resolution screen, its opening, the fighter selection and the one player ladder, then stops at the screens not ported yet. The pads play as the 2004 keyboard did: B light punch, A light kick, X strong punch, Y strong kick; out of the fight A or B confirm and X or Y go back; on the opening L opens the settings (the original's F1) and R the keys (F2), and again to leave; in the fight L shows the moves and powers (G, pausing) and R pauses (P), again to go on. SELECT puts a coin in and START starts its player, which needs one. The option `gamba-credits` (`enabled`, the default, or `disabled`) is for the games with coins, Street Chaves and Fainou Faiti: disabled, no coin is asked for (START starts, the credits never run out) and no text of credits is shown; the browser plays with it disabled, and the launcher's More has it.
 
 Chaves Arena draws at its original 640x480 (4:3); the 2D games stay at theirs.
 

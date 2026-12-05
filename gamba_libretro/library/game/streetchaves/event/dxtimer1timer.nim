@@ -11,6 +11,9 @@ import ../unit/[chavesvar, chavestexto, chavescentrox], ../assembly/lifted
 
 proc linha(i: Integer): string = $Lines(MemoTexto, i)
 
+## gamba-credits disabled: no coin is asked for and the credits are not shown
+var semcreditos* = false
+
 ## over every screen but the settings
 proc sobreposicao() =
   if tela == 2 or tela == 3: return
@@ -22,7 +25,7 @@ proc sobreposicao() =
     dec mostravelocidade
   if mostrarnivel == 1:
     texto(200, 285, linha(18) & IntToStr(niveljogo), 'c', 10, RGB(255, 255, 255))
-  if mostrarcreditos == 1:
+  if mostrarcreditos == 1 and not semcreditos:
     texto(300, 285, linha(19), '-', 10, RGB(255, 255, 255))
     texto(395, 285, IntToStr(creditos), 'e', 10, RGB(255, 255, 255))
   if desafiante > 0 and tela == 7:

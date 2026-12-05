@@ -1,16 +1,28 @@
 #include "gamba/fainoufaiti.h"
 #include "gamba/game.h"
+#include "gamba/x86.h"
 
 /* Fainou Faiti (2003), known by FAINOUF, its only unit. Three players,
  * a pad each (form.c says where in DXInput). B punches, A jumps and X is
  * the special; SELECT puts a coin in and START starts its player, which
- * needs one unless gamba-arcade is disabled */
+ * needs one unless gamba-credits is disabled, which also takes the credits
+ * off the screen (the TextOut at the bottom right) */
 
-static bool arcade;
+static bool credits;
+
+/* Canvas.TextOut(X, Y, Text) as the form's, but for the credits' text: the label and the number at the bottom */
+static void text_out(void)
+{
+    if (!credits && (int32_t)x86.r[X86_ECX] >= 280) {
+        x86.r[X86_ESP] += 4;
+        return;
+    }
+    vcl_call(VCL_TextOut);
+}
 
 static void configure(void)
 {
-    arcade = gamba_arcade();
+    credits = gamba_credits();
 }
 
 static bool load(const uint8_t *exe, size_t size)
@@ -18,10 +30,14 @@ static bool load(const uint8_t *exe, size_t size)
     if (!form_create(exe, size, &fainoufaiti_form))
         gamba_log("no form in the exe\n");
     fainoufaiti_create();
+    x86_hook(VCL_TextOut, text_out);
     return true;
 }
 
-static void unload(void) { }
+static void unload(void)
+{
+    credits = true;
+}
 
 static const gamba_key_t keys[] = {
     { 0, RETRO_DEVICE_ID_JOYPAD_START, '1' }, { 1, RETRO_DEVICE_ID_JOYPAD_START, '2' },
@@ -33,7 +49,7 @@ static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_P
     uint16_t pressed_keys[GAMBA_KEYS];
     for (unsigned p = 0; p < GAMBA_PADS; p++)
         dx_input_player(p, gamba_states(held[p]));
-    return fainoufaiti_frame(pressed_keys, gamba_keys(keys, pressed, pressed_keys), arcade);
+    return fainoufaiti_frame(pressed_keys, gamba_keys(keys, pressed, pressed_keys), credits);
 }
 
 static const struct retro_variable options[] = { { NULL, NULL } };
