@@ -524,6 +524,14 @@ int gamba_net_players(void)
     return game ? game->players : 0;
 }
 
+int gamba_net_players_of(const char *name)
+{
+    for (const gamba_game_t *const *g = gamba_games; *g; g++)
+        if (!strcmp((*g)->name, name))
+            return (*g)->players;
+    return 0;
+}
+
 static int labels(const char *const *list)
 {
     int n = 0;

@@ -45,6 +45,8 @@ void lobby_denied(void);
 void lobby_mix(int16_t *out, size_t frames);
 const char *gamba_net_game_name(void);
 int gamba_net_players(void);
+/* how many play the game of that name (0 if the core has none so called) */
+int gamba_net_players_of(const char *name);
 const char *gamba_net_version(void);
 bool gamba_environment(unsigned cmd, void *data);
 

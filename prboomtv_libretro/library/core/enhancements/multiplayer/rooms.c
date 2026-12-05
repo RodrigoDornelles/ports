@@ -150,7 +150,8 @@ static int dopo_rooms_find_game(const char *name)
 /**
  * @brief Where a room is played from: the region of its relay, by the
  * relay's address (southamerica-east1.relay.retroarch.com), or for a
- * room without one the host's country as the lobby has it.
+ * room without one the host's country as the lobby has it, WEB if it has
+ * none either (a room of the browser).
  */
 static void dopo_rooms_server(dopo_room_t *room, const char *country)
 {
@@ -165,7 +166,7 @@ static void dopo_rooms_server(dopo_room_t *room, const char *country)
 
   if (!room->session[0])
   {
-    snprintf(room->server, sizeof(room->server), "%s", country[0] ? country : "DIRECT");
+    snprintf(room->server, sizeof(room->server), "%s", country[0] ? country : "WEB");
     for (i = 0; room->server[i]; i++)
       if (room->server[i] >= 'a' && room->server[i] <= 'z')
         room->server[i] -= 'a' - 'A';

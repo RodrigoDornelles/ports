@@ -53,6 +53,7 @@ proc lobby_arrows(x, y: cint) {.importc, cdecl.}
 proc lobby_denied() {.importc, cdecl.}
 proc gamba_net_game_name(): cstring {.importc, cdecl.}
 proc gamba_net_players(): cint {.importc, cdecl.}
+proc gamba_net_players_of(name: cstring): cint {.importc, cdecl.}
 proc gamba_net_version(): cstring {.importc, cdecl.}
 proc gamba_net_picks(): cint {.importc, cdecl.}
 proc gamba_net_pick_label(i: cint): cstring {.importc, cdecl.}
@@ -94,10 +95,10 @@ proc flag(n: JsonNode, key: string): bool =
   else: false
 
 ## where a room is played from: the region of its relay by its address, or
-## the host's country
+## the host's country; WEB if it has none, a room of the browser (no relay, the lobby does not know where it is)
 proc where(r: Room, country: string): string =
   if r.session == "":
-    return if country == "": "DIRECT" else: country.toUpperAscii
+    return if country == "": "WEB" else: country.toUpperAscii
   for (prefix, name) in [("southamerica-east1.", "S\xC3O PAULO"), ("us-east1.", "NEW YORK"),
       ("europe-west1.", "MADRID"), ("asia-southeast1.", "SINGAPORE")]:
     if r.host.toLowerAscii.startsWith(prefix): return name
@@ -158,6 +159,11 @@ proc pulse(): uint32 =
 proc pulseRed(): uint32 =
   let v = if tick <= 5: 255 elif tick <= 10: 225 else: 195
   rgb(v, 60, 60)
+
+## the same pulse in green, for a room that can be joined
+proc pulseGreen(): uint32 =
+  let v = if tick <= 5: 255 elif tick <= 10: 225 else: 195
+  rgb(60, v, 60)
 
 proc look(chosen, allowed: bool): Look =
   if allowed: (if chosen: Chosen else: Idle) else: (if chosen: Blocked else: Inert)
@@ -244,9 +250,15 @@ proc enterLobby() =
   cursor = roomRows().high
   choice = 1
 
+## how many are in a room, of how many its game takes (as many as ours take if it is not one we know)
+proc roomCount(r: Room): string =
+  let most = int(gamba_net_players_of(cstring(r.game)))
+  $r.players & "/" & $(if most > 0: most else: max(2, r.players))
+
+## why a room cannot be joined, its server if it can
 proc roomNote(r: Room): string =
   case r.status
-  of Ok: r.server & "  " & $r.players & "/" & $gamba_net_players()
+  of Ok: r.server
   of OtherGame: "OUTRO JOGO"
   of OtherVersion: "OUTRA VERS\xC3O"
   of Password: "COM SENHA"
@@ -318,6 +330,7 @@ proc menu(raw: uint16): bool =
       let r = rooms[cursor - 2]
       lobby_join(cstring(r.host), r.port, cstring(r.session))
       go Joining
+    elif confirm: lobby_denied()
     begin()
     button(110, 45, "VOLTAR", if cursor == 0: Chosen else: Idle, 130)
     button(290, 45, "ATUALIZAR", if cursor == 1: Chosen else: Idle, 130)
@@ -326,10 +339,16 @@ proc menu(raw: uint16): bool =
     for k in first ..< min(rooms.len, first + Visible):
       let y = 100 + 38 * (k - first)
       let r = rooms[k]
-      let color = if k == room: pulse() elif r.status == Ok: rgb(150, 150, 150) else: rgb(70, 70, 70)
+      let ok = r.status == Ok
+      let color =
+        if k == room: (if ok: pulseGreen() else: pulseRed())
+        elif ok: rgb(150, 150, 150)
+        else: rgb(70, 70, 70)
       framed(40, y - 7, 360, y + 25, color)
-      text(56, y + 2, 10, color, r.nick, 0)
-      text(344, y + 2, 10, color, roomNote(r), 2)
+      text(56, y - 3, 10, color, r.nick, 0)
+      text(344, y - 3, 10, color, roomCount(r), 2)
+      text(56, y + 14, 7, color, r.game.toUpperAscii, 0)
+      text(344, y + 14, 7, color, roomNote(r), 2)
     if failed: text(200, 140, 10, rgb(150, 150, 150), "N\xC3O FOI POSS\xCDVEL LER A LISTA")
     elif not fetched: text(200, 140, 10, rgb(150, 150, 150), "CARREGANDO...")
     elif rooms.len == 0: text(200, 140, 10, rgb(150, 150, 150), "NENHUMA PARTIDA")
@@ -366,6 +385,10 @@ proc menu(raw: uint16): bool =
         if slotHere(who): kickSlot(who) else: lobby_denied()
       else: discard
     begin()
+    var joined = 0
+    for p in 0 ..< slots():
+      if slotHere(p): inc joined
+    text(380, 12, 9, rgb(150, 150, 150), $joined & "/" & $slots(), 2)
     for p in 0 ..< slots():
       let y = 40 + 46 * p
       let here = slotHere(p)
