@@ -15,31 +15,11 @@ Load the game's exe (`Chaves.exe`, `Madrugaworld.exe`, `MadrugaHome.exe`, `Highw
 - `library/platform/emu/`: what runs Delphi's code: `pascal.nim` gives its integer and RTL semantics to the Nim ports, `x86.c` and `vcl.c` its RTL, VCL and DelphiX to the lifted x86 (`include/gamba/x86.h`), `math.c` its Sin and Cos (FreeBSD's, on + - * only, so the same bits on every architecture).
 - `library/game/streetchaves/`: its texts read from the code that filled its memos (`texts.c`), its settings (`config.c`), and the original in Nim: `unit/` the Delphi units (ChavesVar, ChavesTexto, ChavesCentroX, whose loaders the lifted code calls), `event/` TForm1's handlers (DXTimer1Timer's frame, FormKeyDown); `library/gamba.nim` builds every game into one static library linked into the core.
 
-The screens (tela 0 to 12 of DXTimer1Timer, each a fragment the dump cuts at its `if tela = n`), the fight (tela 7, the methods it calls and ChavesGolpes' tables of moves, thousands of plain ifs) are not ported by hand: `library/game/streetchaves/assembly/dump.tar.xz` holds its x86 as `scripts/dump.nim` took it from the exe, one `.s` a function, and the build unpacks it and turns it into C with `scripts/lift.nim` (`x86sc_<function>.c`), over the machine of `include/gamba/x86.h` whose memory is ChavesVar's bytes. Its calls out go to Delphi's RTL (`library/platform/emu/x86.c`), to the VCL and DelphiX over a form laid out as objects (`library/platform/emu/vcl.c`), or back to the methods ported in Nim (`library/game/streetchaves/assembly/lifted.nim`). Those routines are named in `include/gamba/x86.h` (`RTL_Random`, `VCL_ItemDraw`...) and each game's `assembly/symbols` says where they are in its exe, a line each (`402a1c RTL_Random`), so the lifted C reads `x86_rtl(RTL_Random)`; a call left as an address is to a routine not done yet. To dump again:
-
-```
-dump Chaves.exe library/game/streetchaves/assembly/dump.tar.xz 473728-48dd98 48edfc-4905a8=desenhaefeitos 4905a8-4908a8=seta \
-  490bb8-4914bc=desenhalutador 491b5c-491edc=mostrasequencia 491edc-4931ac=mostragolpe 4931ac-494bd8=cpu \
-  494bd8-4951b8=defendergolpe 4951b8-4951ec=sequencia 4951ec-4968b0=golpe 4968b0-499ea4=sequenciagolpe \
-  49a3f4-49cd34=desenhaanimacoes 48e5fc-48e69c=circulo 48e69c-48e720=circulopintado \
-  ~49edb9-49f25b=tela0 ~49f25b-4a0178=tela1 ~4a0178-4a1b55=tela2 ~4a1b55-4a22f0=tela3 ~4a22f0-4a342f=tela4 \
-  ~4a342f-4a3f9f=tela5 ~4a3f9f-4a44b3=tela6 ~4a44b3-4ab259=tela7 ~4ab259-4ab647=tela8 ~4ab647-4ab8fe=tela9 \
-  ~4ab8fe-4adafc=tela10 ~4adafc-4adca3=tela11 ~4adca3-4ae1a1=tela12
-```
+The screens (tela 0 to 12 of DXTimer1Timer, each a fragment the dump cuts at its `if tela = n`), the fight (tela 7, the methods it calls and ChavesGolpes' tables of moves, thousands of plain ifs) are not ported by hand: `library/game/streetchaves/assembly/dump.tar.xz` holds its x86 as `scripts/dump.nim` took it from the exe, one `.s` a function, and the build unpacks it and turns it into C with `scripts/lift.nim` (`x86sc_<function>.c`), over the machine of `include/gamba/x86.h` whose memory is ChavesVar's bytes. Its calls out go to Delphi's RTL (`library/platform/emu/x86.c`), to the VCL and DelphiX over a form laid out as objects (`library/platform/emu/vcl.c`), or back to the methods ported in Nim (`library/game/streetchaves/assembly/lifted.nim`). Those routines are named in `include/gamba/x86.h` (`RTL_Random`, `VCL_ItemDraw`...) and each game's `assembly/symbols` says where they are in its exe, a line each (`402a1c RTL_Random`), so the lifted C reads `x86_rtl(RTL_Random)`; a call left as an address is to a routine not done yet. Next to each archive, `assembly/cmd.txt` says the `scripts/dump.nim` command that made it (for documentation, to dump again).
 
 DXTimer1Timer's frame is `event/dxtimer1timer.nim`: the screens run in order (`lifted.levantada`), each as the exe has it, but for its loaders (`carregarlutador`, `criaadversario`, `criarecorde`, `CarregarTexto`...), which the lifted code hands back to `unit/chavescentrox.nim` (`assembly/lifted.nim`). A screen of ours goes among them with `novatela(numero, antes, corre)`: a number from 13, the original screen it goes in front of, and a proc run a frame at a time that hands over with `seguinte()`; whatever hands over to that one (a screen or a key) gets there through it, so a new menu can be put anywhere in the flow.
 
-Madruga World (`library/game/madrugaworld/`, lifted as `x86mw_<function>.c`) is small enough to be dumped whole, every method of its TForm1, and runs lifted from FormCreate on: `madrugaworld.nim` maps its unit's BSS and calls FormCreate, FormKeyDown and DXTimer1Timer, `form.c` says what its form's fields are (the 18 TImages whose pixels are the stages' maps, the lists, the four TMediaPlayers). B on Z runs, A on X jumps, START pauses:
-
-```
-dump Madrugaworld.exe library/game/madrugaworld/assembly/dump.tar.xz \
-  463488-463538=retangulo 463538-4635b4=barra 4635b4-463640=barraredonda 463640-4636c4=circulopintado \
-  4636c4-46389c=texto 46389c-463930=copiabmp 463930-463bc4=definedesenho 463bc4-46479c=criacenario \
-  46479c-464920=desenhacenario 464920-46497c=definearea 46497c-464a68=colisao 464a68-464a9c=mover \
-  464a9c-464d14=criaefeito 464d14-46536c=desenhaefeitos 46536c-465680=som 465680-465798=carregarmusica \
-  465798-465838=criainimigo 465838-465e8c=desenhainimigo 465e8c-465ec8=defineareainimigo \
-  465ec8-466400=FormCreate 466400-469684=DXTimer1Timer 469684-4697c8=FormKeyDown 4697c8-4697e0=DXDraw1MouseMove
-```
+Madruga World (`library/game/madrugaworld/`, lifted as `x86mw_<function>.c`) is small enough to be dumped whole, every method of its TForm1, and runs lifted from FormCreate on: `madrugaworld.nim` maps its unit's BSS and calls FormCreate, FormKeyDown and DXTimer1Timer, `form.c` says what its form's fields are (the 18 TImages whose pixels are the stages' maps, the lists, the four TMediaPlayers). B on Z runs, A on X jumps, START pauses.
 
 In the browser (the `wasm` preset), the core is linked into RetroArch's web player: `dist/cybergamba/` has the launcher (`www/index.html`: the games as cards, with their tags, Play with the player name and the options of the game picked, Download) and a page per game (`www/game.html` rendered by `scripts/games.nim`, `streetchaves.html`, `chavesarena.html`...: the id is the archive's name up to its first `_` or `.`), which plays the game as hosted. The games, their banners and tags are a `games.json` published with them (`GAMBA_GAMES_URL`, `abandonwares/games.json` of RodrigoDornelles/RodrigoDornelles: `[{"title", "url", "banner", "tags"}]`, url and banner relative to it), read at configure time like PrBoomTV's.
 
@@ -53,70 +33,19 @@ The game runs its resolution screen, its opening, the fighter selection and the 
 
 Chaves Arena draws at its original 640x480 (4:3); the 2D games stay at theirs.
 
-Chaves Arena (`library/game/chavesarena/`, lifted as `x86ca_<function>.c`) is dumped whole, its seventeen game units, the import thunks it calls named by the exe's import table (`.import` in the dumps, `opengl32!glBegin OPENGL_glBegin` in its `symbols`):
+Chaves Arena (`library/game/chavesarena/`, lifted as `x86ca_<function>.c`) is dumped whole, its seventeen game units, the import thunks it calls named by the exe's import table (`.import` in the dumps, `opengl32!glBegin OPENGL_glBegin` in its `symbols`).
 
-```
-dump ChavesArena.exe library/game/chavesarena/assembly/dump.tar.xz 464328-4bc70c \
-  4b9a84-4b9b00=GLInit 4b9b00-4b9b80=Draw 4bad7c-4badd0=FormCreate 4bb144-4bb190=FormKeyDown 4bc4cc-4bc520=DXTimer1Timer \
-  468bcc-468bcd=init468bcc 46f488-46f489=init46f488 ... (every game unit's initialization, from the exe's init table)
-```
-
-Madruga Goes Home (`library/game/madrugahome/`, lifted as `x86mh_<function>.c`) is the same kind: every method of its TForm1 dumped, its routines' addresses found in the exe by matching the bytes of the ones the other games name (`symbols`), its CODE and DATA mapped as the exe has them (`copySections` in `x86.nim`, for the tables Delphi left between functions):
-
-```
-dump MadrugaHome.exe library/game/madrugahome/assembly/dump.tar.xz \
-  458d44-458dc0=linha 458dc0-458e70=retangulo 458e70-458eec=barra 458eec-458f78=barraredonda \
-  458f78-458ffc=circulopintado 458ffc-4591b0=texto 4591b0-4591dc=madrugacontato 4591dc-4599e4=mover \
-  4599e4-459c44=criaobjeto 459c44-459c80=objetocontato 459c80-45b08c=desenhaobjetos 45b08c-45b248=criaefeito \
-  45b248-45b648=desenhaefeito 45b648-45c5bc=criacenario 45c5bc-45c83c=carregamusica 45c83c-45cb24=FormCreate \
-  45cb24-461524=DXTimer1Timer 461524-461800=FormKeyDown
-```
+Madruga Goes Home (`library/game/madrugahome/`, lifted as `x86mh_<function>.c`) is the same kind: every method of its TForm1 dumped, its routines' addresses found in the exe by matching the bytes of the ones the other games name (`symbols`), its CODE and DATA mapped as the exe has them (`copySections` in `x86.nim`, for the tables Delphi left between functions).
 
 Building with `-DX86_TRACE` makes the lifted code keep where it is, for `x86: ...` failures to say at which original instruction.
 
-Highway Crossing Madruga (`library/game/highwaymadruga/`, lifted as `x86hw_<function>.c`) is the same kind: every method of its TForm1 dumped, the routines' addresses found by matching the bytes of the ones the other games name, all its pictures and waves in the exe (a `Cheat.dat` beside it, if any, is read as it did). One player: the arrows, B starts (the original's Z), START pauses (P) and SELECT is F1, an extra life with the `Cheat.dat`:
+Highway Crossing Madruga (`library/game/highwaymadruga/`, lifted as `x86hw_<function>.c`) is the same kind: every method of its TForm1 dumped, the routines' addresses found by matching the bytes of the ones the other games name, all its pictures and waves in the exe (a `Cheat.dat` beside it, if any, is read as it did). One player: the arrows, B starts (the original's Z), START pauses (P) and SELECT is F1, an extra life with the `Cheat.dat`.
 
-```
-dump HighwayMadruga.exe library/game/highwaymadruga/assembly/dump.tar.xz \
-  45ee94-45ef10=barra 45ef10-45f0b8=texto 45f0b8-45f224=desenhacenario 45f224-45f450=desenhaplacar \
-  45f450-45f870=desenhamadruga 45f870-45f8c0=mover 45f8c0-45f914=criaefeito 45f914-45fa24=desenhaefeito \
-  45fa24-45fc0c=colisao 45fc0c-45fcdc=pegaritem 45fcdc-45fe78=criainimigo 45fe78-4607ec=desenhainimigo \
-  4607ec-460834=zerardadosjogador 460834-460968=FormCreate 460968-4609cc=FormKeyDown 4609cc-461784=DXTimer1Timer
-```
+Madruga from Mars (`library/game/madrugamars/`, lifted as `x86mm_<function>.c`) is the same kind, its pictures and waves in the exe. A shooter on the arrows and the four buttons (B A X Y, the original's Z X C V; the three together are the game's hidden key); its only key is Escape, so there is none to map. Its DXTimer1 has an Interval of 1, which in the original meant a frame as fast as the machine drew it, so the pace is ours: 25 ms a frame (40 Hz).
 
-Madruga from Mars (`library/game/madrugamars/`, lifted as `x86mm_<function>.c`) is the same kind, its pictures and waves in the exe. A shooter on the arrows and the four buttons (B A X Y, the original's Z X C V; the three together are the game's hidden key); its only key is Escape, so there is none to map. Its DXTimer1 has an Interval of 1, which in the original meant a frame as fast as the machine drew it, so the pace is ours: 25 ms a frame (40 Hz):
+Codename Madruga (`library/game/codenamemadruga/`, lifted as `x86cm_<function>.c`) is the same kind, its pictures and the sound effects in the exe, a portrait 600x700 shooter. `Musica01.wav` and `Musica02.wav` beside the exe are the stages' music, loaded as the original did (`Items.Clear`, `Items.Add` and `LoadFromFile` on `DXWaveListMusica`); without them it plays in silence. The arrows and B A X Y are its Z X C V, START pauses (P), L and R are its speed (- and = move DXTimer1's Interval, 10 ms at the start). Its keys 1 to 5, the weapons of its `CHEAT.DAT`, are not mapped.
 
-```
-dump MadrugaMars.exe library/game/madrugamars/assembly/dump.tar.xz \
-  45f1d0-45f280=retangulo 45f280-45f2fc=barra 45f2fc-45f388=barraredonda 45f388-45f40c=circulopintado \
-  45f40c-45f5dc=texto 45f5dc-45f6e0=criaestrela 45f6e0-45f7e4=desenhaestrela 45f7e4-45fb04=criaefeito \
-  45fb04-45fb74=definearea 45fb74-4604ec=desenhaefeitos 4604ec-4605f4=criafase 4605f4-4606ac=FormCreate \
-  4606ac-461b6c=DXTimer1Timer 461b6c-461b88=FormKeyDown
-```
-
-Codename Madruga (`library/game/codenamemadruga/`, lifted as `x86cm_<function>.c`) is the same kind, its pictures and the sound effects in the exe, a portrait 600x700 shooter. `Musica01.wav` and `Musica02.wav` beside the exe are the stages' music, loaded as the original did (`Items.Clear`, `Items.Add` and `LoadFromFile` on `DXWaveListMusica`); without them it plays in silence. The arrows and B A X Y are its Z X C V, START pauses (P), L and R are its speed (- and = move DXTimer1's Interval, 10 ms at the start). Its keys 1 to 5, the weapons of its `CHEAT.DAT`, are not mapped:
-
-```
-dump CodenameMadruga.exe library/game/codenamemadruga/assembly/dump.tar.xz \
-  45722c-4572a8=linha 4572a8-457358=retangulo 457358-4573d4=barra 4573d4-4575a8=texto \
-  4575a8-4575c4=definedesenhocorpo 4575c4-4575e0=definedesenhoperna 4575e0-457e54=desenhamadruga \
-  457e54-4580ec=desloc 4580ec-458378=verificaitem 458378-4583ac=efeitoareacontato 4583ac-45874c=criaefeito \
-  45874c-459398=desenhaefeitos 459398-4593d4=objetoareacontato 4593d4-45a8a0=constroicenario \
-  45a8a0-45b098=desenhacenario 45b098-45b0cc=inimigoareacontato 45b0cc-45b268=criainimigo \
-  45b268-45c4b0=desenhainimigo 45c4b0-45c528=dadosiniciaismadruga 45c528-45c644=FormCreate \
-  45c644-460278=DXTimer1Timer 460278-4603a0=FormKeyDown
-```
-
-Fainou Faiti (`library/game/fainoufaiti/`, lifted as `x86ff_<function>.c`) is every method of its TForm1 dumped, the pictures and waves all in the exe's form, so it needs no file beside it. Three players, as DXInput had them (the first the keyboard's arrows and Z X C, the second the joystick, the third the numpad, its buttons 4 to 10), each now a RetroPad: B punches, A jumps, X is the special, SELECT puts a coin in and START starts its player (with a coin put in if there is none):
-
-```
-dump FAINOUF.exe library/game/fainoufaiti/assembly/dump.tar.xz \
-  45a38c-45a408=retangulo 45a408-45a484=barra 45a484-45a6b8=texto 45a6b8-45ae08=copiabmp 45ae08-45b100=mover \
-  45b100-45b4bc=barrahp 45b4bc-45c2b0=status 45c2b0-45df48=criaestagio 45df48-45ec20=desenhacenario \
-  45ec20-45f3b4=criainimigo 45f3b4-460620=moveinimigo 460620-460660=correcaoheroi 460660-4606a4=correcaoinimigo \
-  4606a4-4631ec=desenhaobjetos 4631ec-4633f8=criaefeito 4633f8-463430=defineinimigo 463430-46456c=FormCreate \
-  46456c-4647e8=FormKeyDown 4647e8-468ad0=DXTimer1Timer 468ad0-468c18=FormClose
-```
+Fainou Faiti (`library/game/fainoufaiti/`, lifted as `x86ff_<function>.c`) is every method of its TForm1 dumped, the pictures and waves all in the exe's form, so it needs no file beside it. Three players, as DXInput had them (the first the keyboard's arrows and Z X C, the second the joystick, the third the numpad, its buttons 4 to 10), each now a RetroPad: B punches, A jumps, X is the special, SELECT puts a coin in and START starts its player (with a coin put in if there is none).
 
 Every game's random draws from one seed (`randomize_seed`, what `Randomize` took): the time of the day, as in 2004, unless `randomize_seed_set` gave one before the game loaded, which is where netplay's handshake will agree it between the peers; with the same seed and the same pads a game plays the same. The floats are built with `-ffp-contract=off` (no fused multiply-add where only some architectures have it) and Sin and Cos are the core's own.
 

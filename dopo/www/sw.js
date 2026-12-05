@@ -5,7 +5,9 @@
  * offline, so an update never mixes an old engine with a new player; the
  * game's files (other origins: WADs, soundfonts) come from the cache first
  * and are fetched again behind. Requests with cache: 'no-store' (the
- * netplay lobby's list) are left alone.
+ * netplay lobby's list) are left alone. The site's files are asked again
+ * of the server (not the browser's HTTP cache), and the page can empty this
+ * cache with postMessage({ clear: true }).
  */
 const CACHE = self.registration.scope;
 
@@ -15,6 +17,10 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 /* what a page loaded before this worker took it over, the first time:
  * the page, its scripts and the core */
 self.addEventListener('message', (event) => {
+  if (event.data?.clear) {
+    event.waitUntil(caches.delete(CACHE));
+    return;
+  }
   const urls = event.data?.cache;
   if (!Array.isArray(urls)) return;
   event.waitUntil((async () => {
@@ -33,11 +39,12 @@ self.addEventListener('fetch', (event) => {
     return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const fresh = fetch(request).then((response) => {
+    const own = new URL(request.url).origin === self.location.origin;
+    const fresh = fetch(own ? new Request(request, { cache: 'no-cache' }) : request).then((response) => {
       if (response.ok) cache.put(request, response.clone());
       return response;
     });
-    if (new URL(request.url).origin === self.location.origin)
+    if (own)
       return fresh.catch(async (e) => (await cache.match(request)) ?? Promise.reject(e));
     const cached = await cache.match(request);
     if (!cached) return fresh;

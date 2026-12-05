@@ -3,14 +3,17 @@
 ##
 ## usage: dump <Chaves.exe> <dump.tar.xz> [~]<first>-<end>[=name] ...
 ##
+## cmd.txt beside the archive says how it was made (dump <exe's name> <archive>
+## <ranges>, to run again from where the repo is), for documentation only.
+##
 ## Every function whose entry lies in a range given (hex addresses), called
 ## from anywhere in the exe, is disassembled by objdump following its jumps,
 ## as Delphi leaves strings and constants between functions; a name given
 ## to a range's first address names that function. A range given with a
 ## ~ is a fragment (a screen of DXTimer1Timer): the code flows only in
-## it, whatever the ranges next to it, and what leaves it is an exit. <name>.s, in the archive
+## it, whatever the ranges next to it, and what leaves it is an exit. The archive
 ## (GNU tar and xz, owners, dates and order fixed and xz on one thread, so the
-## same code packs into the same bytes), gets:
+## same code packs into the same bytes) holds a <name>.s each, with:
 ##   ; entry <hex>
 ##   ; exit <hex>                          where the code leaves the range given,
 ##                                        a fragment of a function (a screen of
@@ -254,5 +257,6 @@ proc main() =
   z.close
   removeDir(dir)
   if code != 0: quit "dump: tar failed"
+  writeFile(archive.parentDir / "cmd.txt", "dump " & @[path.extractFilename, relativePath(archive, getCurrentDir())].concat(args[2 .. ^1]).join(" ") & "\n")
 
 main()
