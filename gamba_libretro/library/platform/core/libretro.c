@@ -235,6 +235,16 @@ static uint16_t pad(unsigned port)
     return buttons;
 }
 
+/* what the menu had pressed, which the game does not see until it is let go */
+static uint16_t swallowed[GAMBA_PADS];
+
+static uint16_t game_pad(unsigned port)
+{
+    uint16_t buttons = pad(port);
+    swallowed[port] &= buttons;
+    return buttons & ~swallowed[port];
+}
+
 /* the video of a frame the game ran, or of the room's menu (the canvas, over black in an OpenGL game) */
 static void present(bool menu)
 {
@@ -306,12 +316,14 @@ void retro_run(void)
     if (game->configure && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &changed) && changed)
         game->configure();
     if (game->players && lobby_frame(pad(0))) {
+        for (unsigned p = 0; p < GAMBA_PADS; p++)
+            swallowed[p] = pad(p);
         still_frame(true);
         return;
     }
     if (mp_active()) {
         uint16_t nh[GAMBA_PADS] = { 0 }, np[GAMBA_PADS] = { 0 };
-        int r = mp_step(pad(0), nh, np);
+        int r = mp_step(game_pad(0), nh, np);
         if (r == MP_RUN) {
             memcpy(held, nh, sizeof held);
             run_frame(nh, np);
@@ -325,7 +337,7 @@ void retro_run(void)
     }
     uint16_t pressed[GAMBA_PADS];
     for (unsigned p = 0; p < GAMBA_PADS; p++) {
-        uint16_t b = pad(p);
+        uint16_t b = game_pad(p);
         pressed[p] = b & ~held[p];
         held[p] = b;
     }
