@@ -9,7 +9,9 @@
  * the settings and R the keys (F1 and F2); in the fight L shows the moves (G)
  * and R pauses (P). SELECT puts a coin in
  * and START starts its player, which needs one; with gamba-credits disabled
- * there are no coins to put in nor credits shown. */
+ * there are no coins to put in nor credits shown, and A or B start it too
+ * where a player may enter (the opening, the selection, the fight and the
+ * continue). */
 
 static bool credits;
 
@@ -60,11 +62,13 @@ static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_P
     bool menu = streetchaves_tela() != 7;
     for (unsigned p = 0; p < 2; p++) {
         dx_input_player(p, states(held[p], menu));
-        if (GAMBA_PRESSED(pressed[p], START))
+        int tela = streetchaves_tela();
+        bool enter = !credits && (tela == 1 || tela == 4 || tela == 7 || tela == 9) &&
+            (GAMBA_PRESSED(pressed[p], A) || GAMBA_PRESSED(pressed[p], B));
+        if (GAMBA_PRESSED(pressed[p], START) || enter)
             keys[count++] = (uint16_t)('1' + p);
         if (credits && GAMBA_PRESSED(pressed[p], SELECT))
             keys[count++] = '5';
-        int tela = streetchaves_tela();
         if (GAMBA_PRESSED(pressed[p], L) && (tela == 1 || tela == 2))
             keys[count++] = 0x70; /* F1: the settings, in and out */
         else if (GAMBA_PRESSED(pressed[p], L) && tela == 7)

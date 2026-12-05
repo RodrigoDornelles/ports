@@ -6,7 +6,8 @@
  * a pad each (form.c says where in DXInput). B punches, A jumps and X is
  * the special; SELECT puts a coin in and START starts its player, which
  * needs one unless gamba-credits is disabled, which also takes the credits
- * off the screen (the TextOut at the bottom right) */
+ * off the screen (the TextOut at the bottom right) and lets A or B start
+ * a player too */
 
 static bool credits;
 
@@ -44,12 +45,20 @@ static const gamba_key_t keys[] = {
     { 2, RETRO_DEVICE_ID_JOYPAD_START, '3' }, { GAMBA_ANY, RETRO_DEVICE_ID_JOYPAD_SELECT, '5' }, { 0 },
 };
 
+static const gamba_key_t keys_free[] = {
+    { 0, RETRO_DEVICE_ID_JOYPAD_START, '1' }, { 1, RETRO_DEVICE_ID_JOYPAD_START, '2' },
+    { 2, RETRO_DEVICE_ID_JOYPAD_START, '3' }, { 0, RETRO_DEVICE_ID_JOYPAD_A, '1' },
+    { 1, RETRO_DEVICE_ID_JOYPAD_A, '2' }, { 2, RETRO_DEVICE_ID_JOYPAD_A, '3' },
+    { 0, RETRO_DEVICE_ID_JOYPAD_B, '1' }, { 1, RETRO_DEVICE_ID_JOYPAD_B, '2' },
+    { 2, RETRO_DEVICE_ID_JOYPAD_B, '3' }, { 0 },
+};
+
 static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_PADS])
 {
     uint16_t pressed_keys[GAMBA_KEYS];
     for (unsigned p = 0; p < GAMBA_PADS; p++)
         dx_input_player(p, gamba_states(held[p]));
-    return fainoufaiti_frame(pressed_keys, gamba_keys(keys, pressed, pressed_keys), credits);
+    return fainoufaiti_frame(pressed_keys, gamba_keys(credits ? keys : keys_free, pressed, pressed_keys), credits);
 }
 
 static const struct retro_variable options[] = { { NULL, NULL } };
