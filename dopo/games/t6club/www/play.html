@@ -38,14 +38,23 @@
 
     const title = document.querySelector('meta[property="og:title"]').content;
     const status = document.getElementById('status');
+    const canvas = document.getElementById('canvas');
+
+    /* the picture is the size of the page (the canvas fills the body), 320 to 1920 a side as the core takes it */
+    const scale = Math.min(1, 1920 / Math.max(canvas.clientWidth, canvas.clientHeight));
+    const side = (pixels) => Math.max(320, Math.round(pixels * scale));
     try {
       await play({
-        canvas: document.getElementById('canvas'),
+        canvas,
         core: 't6club_libretro.js',
         content: 't6club.zip',
         entry: 'assets/t6club.toml',
         /* the page's options (#t6club-orientation=landscape-flip), but 1P vs 2P on one pad is never offered */
-        options: { ...coreOptions(), 't6club-player2': 'disabled' },
+        options: {
+          't6club-resolution': `${side(canvas.clientWidth)}x${side(canvas.clientHeight)}`,
+          ...coreOptions(),
+          't6club-player2': 'disabled',
+        },
         nick: hashParams().get('nick') || '',
         progress: (loaded, total) => {
           if (total) status.textContent = `Loading ${title}... ${Math.min(100, Math.round(loaded * 100 / total))}%`;
