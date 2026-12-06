@@ -40,12 +40,15 @@
     const status = document.getElementById('status');
     const canvas = document.getElementById('canvas');
 
-    /* the picture is the size of the page (the canvas fills the body), 320 to 1920 a side as the core takes it */
-    const scale = Math.min(1, 1920 / Math.max(canvas.clientWidth, canvas.clientHeight));
+    /* the picture is the size of the page in device pixels (css pixels times the pixel ratio, or a phone
+     * screen is blurry), 320 to 1920 a side as the core takes it */
+    const wide = canvas.clientWidth * devicePixelRatio;
+    const high = canvas.clientHeight * devicePixelRatio;
+    const scale = Math.min(1, 1920 / Math.max(wide, high));
     const side = (pixels) => Math.max(320, Math.round(pixels * scale));
     /* the page's options (#t6club-orientation=landscape-flip), but 1P vs 2P on one pad is never offered */
     const settings = {
-      't6club-resolution': `${side(canvas.clientWidth)}x${side(canvas.clientHeight)}`,
+      't6club-resolution': `${side(wide)}x${side(high)}`,
       ...coreOptions(),
       't6club-player2': 'disabled',
     };
