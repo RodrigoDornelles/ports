@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:image" content="{{thumb}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="play">
+  <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+
+  <div id="loading">
+    <img class="thumb" src="{{thumb}}" alt="">
+    <p id="status">Loading {{title}}...</p>
+  </div>
+
+  <script src="cache.js"></script>
+
+  <script type="module">
+    /* the game is kept on this device for the next start; the first time,
+     * the worker also takes what loaded before it */
+    keepCache('t6club', '../build.txt');
+
+    import { play, hashParams, coreOptions } from '../retroarch/player.js';
+
+    const title = document.querySelector('meta[property="og:title"]').content;
+    const status = document.getElementById('status');
+    try {
+      await play({
+        canvas: document.getElementById('canvas'),
+        core: 't6club_libretro.js',
+        content: 't6club.zip',
+        entry: 'assets/t6club.toml',
+        /* the page's options (#t6club-orientation=landscape-flip), but 1P vs 2P on one pad is never offered */
+        options: { ...coreOptions(), 't6club-player2': 'disabled' },
+        nick: hashParams().get('nick') || '',
+        progress: (loaded, total) => {
+          if (total) status.textContent = `Loading ${title}... ${Math.min(100, Math.round(loaded * 100 / total))}%`;
+        },
+      });
+      document.getElementById('loading').remove();
+    } catch (e) {
+      console.error(e);
+      status.classList.add('error');
+      status.textContent = `Could not start: ${e.message ?? e}`;
+    }
+  </script>
+</body>
+</html>

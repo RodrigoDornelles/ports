@@ -1,0 +1,50 @@
+/* the game page; the launcher page is the site's, dopo/www/site.css */
+:root {
+  --bg: #0d0b0a;
+  --text: #e9e0d6;
+  --muted: #9a8a7e;
+  --ok: #e8b04a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body.play { overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+
+#canvas {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  background: #000;
+}
+
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+  background: var(--bg);
+}
+
+#loading .thumb {
+  display: block;
+  width: min(640px, 100%, 120vh);
+  aspect-ratio: 320 / 200;
+  background: #000;
+}
+
+#status { margin: 0; text-align: center; color: var(--muted); }
+#status.error { color: var(--ok); }
