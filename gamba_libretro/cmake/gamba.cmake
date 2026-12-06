@@ -121,6 +121,18 @@ dopo_nim_library(gamba_game "${GAMBA_DIR}/library/gamba.nim"
     "--path:${GAMBA_LIFTED}")
 target_include_directories(gamba_game PRIVATE "${GAMBA_DIR}/include")
 
+# Ogg Vorbis and MP3 for the waves a game loads from files, in place of the .wav
+# (libretro-common's rvorbis and rmp3, of dopo/cmake/fluidlite.cmake's tarball)
+include("${DOPO_DIR}/cmake/fluidlite.cmake")
+# (their own libretro.h, newer than the one the games are written against)
+add_library(gamba_formats STATIC
+    "${LIBRETRO_COMMON_DIR}/formats/vorbis/rvorbis.c"
+    "${LIBRETRO_COMMON_DIR}/formats/mp3/rmp3.c"
+    "${LIBRETRO_COMMON_DIR}/encodings/encoding_crc32.c")
+target_include_directories(gamba_formats PRIVATE "${LIBRETRO_COMMON_DIR}/include")
+target_compile_options(gamba_formats PRIVATE -w)
+set_target_properties(gamba_formats PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 add_library(gamba_unrar STATIC "${GAMBA_UNRAR_DIR}/dmc_unrar.c")
 target_include_directories(gamba_unrar PUBLIC "${GAMBA_UNRAR_DIR}")
 target_compile_definitions(gamba_unrar PRIVATE _FILE_OFFSET_BITS=64)
@@ -136,20 +148,27 @@ if (EMSCRIPTEN)
     # RetroArch's web player links one archive: the games' and dmc_unrar's
     # objects go into it
     add_library(gamba_libretro STATIC "${gamba_files}"
-        $<TARGET_OBJECTS:gamba_game> $<TARGET_OBJECTS:gamba_unrar>)
+        $<TARGET_OBJECTS:gamba_game> $<TARGET_OBJECTS:gamba_unrar> $<TARGET_OBJECTS:gamba_formats>)
     set_target_properties(gamba_libretro PROPERTIES OUTPUT_NAME "gamba_libretro_emscripten")
+    # RetroArch brings an older libretro-common whose crc32 file this one's name would clash with
+    target_compile_definitions(gamba_formats PRIVATE encoding_crc32=gamba_encoding_crc32)
 else()
     add_library(gamba_libretro SHARED "${gamba_files}")
     target_link_options(gamba_libretro PRIVATE -Wl,--no-undefined)
 endif()
 target_include_directories(gamba_libretro PRIVATE "${GAMBA_DIR}/include" "${GAMBA_INCLUDE_GENERATED}" "${DOPO_DIR}/include")
 target_include_directories(gamba_libretro SYSTEM PRIVATE "${GAMBA_LIBRETRO_DIR}" "${GAMBA_STB_DIR}")
-target_compile_definitions(gamba_libretro PRIVATE _DEFAULT_SOURCE)
+# after the games' libretro.h: only the formats' headers are wanted of libretro-common
+target_include_directories(gamba_libretro SYSTEM AFTER PRIVATE "${LIBRETRO_COMMON_DIR}/include")
+# fluidlite plays the MIDI of Madruga World on the playlist's SoundFont
+dopo_fluidlite(gamba_libretro)
+set_source_files_properties(${FLUIDLITE_FILES} PROPERTIES COMPILE_OPTIONS "-w")
+target_compile_definitions(gamba_libretro PRIVATE _DEFAULT_SOURCE HAVE_RVORBIS)
 # -ffp-contract=off: no fused multiply-add where the compiler finds one, which
 # only some architectures have, so the floats come out the same on all
 target_compile_options(gamba_libretro PRIVATE -Wall -Wextra -fwrapv -ffp-contract=off)
 target_compile_options(gamba_game PRIVATE -ffp-contract=off)
-target_link_libraries(gamba_libretro PRIVATE gamba_game gamba_unrar m ${CMAKE_DL_LIBS})
+target_link_libraries(gamba_libretro PRIVATE gamba_game gamba_unrar gamba_formats m ${CMAKE_DL_LIBS})
 set_target_properties(gamba_libretro PROPERTIES
     C_EXTENSIONS OFF
     PREFIX ""
@@ -167,6 +186,11 @@ if (EMSCRIPTEN)
     set(GAMBA_GAMES_URL
         "https://raw.githubusercontent.com/RodrigoDornelles/RodrigoDornelles/refs/heads/master/abandonwares/games.json"
         CACHE STRING "games.json of the web build; its url and banner fields are relative to it")
+    # the SoundFonts of the games that play MIDI (tag "midi"): [{"title", "url",
+    # "author", "license"}], url relative to it, as PrBoomTV's
+    set(GAMBA_MIDI_URL
+        "https://raw.githubusercontent.com/RodrigoDornelles/RodrigoDornelles/refs/heads/master/sharewares/midi.json"
+        CACHE STRING "midi.json of the web build, the SoundFonts the music plays on")
     set(cybergamba_www "${PORTS_DIST}/cybergamba")
     set(cybergamba_www_outputs "")
     foreach(copy "${GAMBA_DIR}/www/style.css=style.css" "${DOPO_DIR}/www/sw.js=sw.js"
@@ -184,7 +208,7 @@ if (EMSCRIPTEN)
         "title=CyberGamba"
         "description=Street Chaves, Madruga World, Chaves Arena and other 2000s fan games, in the browser."
         "root=../" "back=../"
-        "title_before=Cyber" "title_accent=Gamba" "online=1"
+        "title_before=Cyber" "title_accent=Gamba" "online=1" "midi=${GAMBA_MIDI_URL}"
         "image=https://raw.githubusercontent.com/RodrigoDornelles/RodrigoDornelles/refs/heads/master/abandonwares/banners/streetchaves.png")
     list(APPEND cybergamba_www_outputs "${cybergamba_www}/index.html")
 
@@ -211,6 +235,7 @@ if (EMSCRIPTEN)
             --games "${gamba_games_source}"
             --url "${GAMBA_GAMES_URL}"
             --template "${GAMBA_DIR}/www/game.html"
+            --midi "${GAMBA_MIDI_URL}"
             --output "${cybergamba_www}"
         RESULT_VARIABLE gamba_games_result
         ERROR_VARIABLE gamba_games_error)

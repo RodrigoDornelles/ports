@@ -24,8 +24,8 @@
           <select disabled><option>Original</option></select>
         </label>
         <label class="field">
-          <span>Ratio</span>
-          <select disabled><option>4:3</option></select>
+          <span>Music</span>
+          <select id="play-music" name="music" data-banks="{{midi}}"><option value="">Original</option></select>
         </label>
         <button type="submit" class="go">Play</button>
       </div>
@@ -127,6 +127,27 @@
       document.getElementById('pack-games').append(new Option(`${game.title} (.${file})`, `game:${game.id}`));
     }
 
+    /* the Music field: Original and Disabled (gamba-music=disabled in the
+     * link, which the core does not read yet) for every game; the games tagged
+     * midi have instead the SoundFonts of midi.json by their file name, which
+     * the game page looks up there (game.html), TimGM6mb, the lightest, the default */
+    const music = document.getElementById('play-music');
+    try {
+      if (music.dataset.banks) {
+        const response = await fetch(music.dataset.banks);
+        if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+        for (const bank of await response.json()) {
+          if (!bank?.title || !bank?.url) continue;
+          const option = new Option(bank.title, decodeURIComponent(new URL(bank.url, response.url).pathname.split('/').pop()));
+          option.title = [bank.title, bank.author && `by ${bank.author}`, bank.license && `(${bank.license})`].filter(Boolean).join(' ');
+          music.append(option);
+        }
+        music.append(new Option('Disabled', 'disabled'));
+      }
+    } catch (e) {
+      console.warn('[cybergamba] midi.json:', e);
+    }
+
     for (const [key, value] of Object.entries(load())) {
       const field = form.elements.namedItem(key);
       const radios = field instanceof RadioNodeList ? [...field]
@@ -141,6 +162,13 @@
     /* the name is for the multiplayer games only, the others leave it disabled */
     function syncGame() {
       const game = games.find((g) => g.id === form.elements.game.value);
+      const midi = !!game?.tags.includes('midi');
+      for (const option of music.options)
+        option.hidden = option.value === 'disabled' ? false : option.value === '' ? midi : !midi;
+      if (music.selectedOptions[0]?.hidden) {
+        const bank = [...music.options].find((o) => o.value === 'TimGM6mb.sf2') ?? [...music.options].find((o) => o.value && o.value !== 'disabled');
+        music.value = midi && bank ? bank.value : '';
+      }
       for (const field of form.querySelectorAll('[data-tag]'))
         for (const control of field.querySelectorAll('input, select'))
           control.disabled = !game?.tags.includes(field.dataset.tag);
@@ -163,6 +191,10 @@
           ? ([...field.options].find((o) => o.defaultSelected) ?? field.options[0]).value : '';
         const text = String(value).trim();
         if (text && text !== fallback) params.set(key, text);
+      }
+      if (params.get('music') === 'disabled') {
+        params.delete('music');
+        params.set('gamba-music', 'disabled');
       }
       location.href = `${game}.html` + (params.size ? `#${params}` : '');
     });
