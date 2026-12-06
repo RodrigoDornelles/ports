@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+{{> head}}
+</head>
+<body>
+  <main>
+{{> header}}
+    <p class="lead">The Tidy Tactical Table Tennis TV Club: a table tennis match in 3D, against the CPU or, soon, against friends online.</p>
+
+    <form id="launch">
+      <div class="bar even">
+        <label class="field grow">
+          <span>Player name</span>
+          <input id="nick" name="nick" type="text" maxlength="15" autocomplete="nickname" spellcheck="false" placeholder="Player">
+        </label>
+        <label class="field">
+          <span>Orientation</span>
+          <select name="t6club-orientation">
+            <option value="auto">Auto</option>
+            <option value="landscape">Landscape</option>
+            <option value="portrait">Portrait</option>
+            <option value="landscape-flip">Landscape (flip)</option>
+            <option value="portrait-flip">Portrait (flip)</option>
+          </select>
+        </label>
+        <button type="submit" class="go">Play</button>
+      </div>
+    </form>
+  </main>
+
+  <script type="module">
+    import { watchLobby } from '../retroarch/player.js';
+
+    const form = document.getElementById('launch');
+    const KEY = 't6club.launch';
+    const store = () => {
+      const values = {};
+      for (const field of form.elements)
+        if (field.name) values[field.name] = field.value;
+      try { localStorage.setItem(KEY, JSON.stringify(values)); } catch {}
+    };
+    try {
+      for (const [key, value] of Object.entries(JSON.parse(localStorage.getItem(KEY)) ?? {})) {
+        const field = form.elements.namedItem(key);
+        if (field instanceof HTMLInputElement) field.value = value;
+        else if (field instanceof HTMLSelectElement && [...field.options].some((o) => o.value === value)) field.value = value;
+      }
+    } catch {}
+    form.addEventListener('change', store);
+    form.elements.nick.addEventListener('input', store);
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      store();
+      /* only what differs from the core's defaults, the fields' own */
+      const params = new URLSearchParams();
+      for (const [key, value] of new FormData(form)) {
+        const field = form.elements.namedItem(key);
+        const fallback = field instanceof HTMLSelectElement
+          ? ([...field.options].find((o) => o.defaultSelected) ?? field.options[0]).value : '';
+        const text = String(value).trim();
+        if (text && text !== fallback) params.set(key, text);
+      }
+      location.href = 'play.html' + (params.size ? `#${params}` : '');
+    });
+
+    /* who is playing: the rooms the core's hosts announce */
+    const online = document.getElementById('online');
+    const onlineText = document.getElementById('online-text');
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    watchLobby('T6 Club', (rooms) => {
+      const players = rooms.reduce((sum, room) => sum + room.players, 0);
+      online.classList.toggle('live', players > 0);
+      onlineText.textContent = players
+        ? `${plural(players, 'player', 'players')} online in ${plural(rooms.length, 'room', 'rooms')}`
+        : 'No rooms open right now';
+    }).catch((e) => {
+      console.warn('[t6club] lobby:', e);
+      online.hidden = true;
+    });
+  </script>
+</body>
+</html>
