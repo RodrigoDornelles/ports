@@ -148,6 +148,12 @@
       console.warn('[cybergamba] midi.json:', e);
     }
 
+    /* an option that is only hidden still shows, and cannot be clicked, in
+     * some browsers: the list is made again per game */
+    const musicOptions = [...music.options];
+    const hasBanks = musicOptions.some((o) => o.value && o.value !== 'disabled');
+    let bank = '';
+
     for (const [key, value] of Object.entries(load())) {
       const field = form.elements.namedItem(key);
       const radios = field instanceof RadioNodeList ? [...field]
@@ -163,12 +169,10 @@
     function syncGame() {
       const game = games.find((g) => g.id === form.elements.game.value);
       const midi = !!game?.tags.includes('midi');
-      for (const option of music.options)
-        option.hidden = option.value === 'disabled' ? false : option.value === '' ? midi : !midi;
-      if (music.selectedOptions[0]?.hidden) {
-        const bank = [...music.options].find((o) => o.value === 'TimGM6mb.sf2') ?? [...music.options].find((o) => o.value && o.value !== 'disabled');
-        music.value = midi && bank ? bank.value : '';
-      }
+      const current = music.value;
+      if (current && current !== 'disabled') bank = current;
+      music.replaceChildren(...musicOptions.filter((o) => o.value === 'disabled' || (o.value === '') !== (midi && hasBanks)));
+      music.value = [current, bank, 'TimGM6mb.sf2'].find((v) => [...music.options].some((o) => o.value === v)) ?? music.options[0].value;
       for (const field of form.querySelectorAll('[data-tag]'))
         for (const control of field.querySelectorAll('input, select'))
           control.disabled = !game?.tags.includes(field.dataset.tag);

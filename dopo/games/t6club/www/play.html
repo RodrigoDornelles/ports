@@ -43,18 +43,33 @@
     /* the picture is the size of the page (the canvas fills the body), 320 to 1920 a side as the core takes it */
     const scale = Math.min(1, 1920 / Math.max(canvas.clientWidth, canvas.clientHeight));
     const side = (pixels) => Math.max(320, Math.round(pixels * scale));
+    /* the page's options (#t6club-orientation=landscape-flip), but 1P vs 2P on one pad is never offered */
+    const settings = {
+      't6club-resolution': `${side(canvas.clientWidth)}x${side(canvas.clientHeight)}`,
+      ...coreOptions(),
+      't6club-player2': 'disabled',
+    };
+
+    /* the content file's [core.options] are the options' defaults, and the only place for a value the core did
+     * not list (RetroArch drops those): every option goes there, and as an option too, for cores of before */
+    function tomlOptions(toml) {
+      for (const [key, value] of Object.entries(settings)) {
+        if (!/^t6club-[a-z0-9-]+$/.test(key)) continue;
+        const line = `${key}="${String(value).replace(/["\r\n]/g, '')}"`;
+        const set = new RegExp(`^${key}=.*$`, 'm');
+        toml = set.test(toml) ? toml.replace(set, () => line) : toml.replace('[core.options]', () => `[core.options]\n${line}`);
+      }
+      return toml;
+    }
+
     try {
       await play({
         canvas,
         core: 't6club_libretro.js',
         content: 't6club.zip',
         entry: 'assets/t6club.toml',
-        /* the page's options (#t6club-orientation=landscape-flip), but 1P vs 2P on one pad is never offered */
-        options: {
-          't6club-resolution': `${side(canvas.clientWidth)}x${side(canvas.clientHeight)}`,
-          ...coreOptions(),
-          't6club-player2': 'disabled',
-        },
+        edit: { 'assets/t6club.toml': tomlOptions },
+        options: settings,
         nick: hashParams().get('nick') || '',
         progress: (loaded, total) => {
           if (total) status.textContent = `Loading ${title}... ${Math.min(100, Math.round(loaded * 100 / total))}%`;

@@ -235,6 +235,9 @@ function sync(FS, populate) {
  *           a zip is unpacked and its entry is the content; or a File (one
  *           picked on the page), written under its name
  * entry:    the path inside a zip content that the core opens
+ * edit:     { path: (text) => text } rewrites text files of the content
+ *           before the core starts (options RetroArch would drop for not
+ *           being in the core's list of values can go in a file the core reads)
  * playlist: URLs of more files, written next to the content under their
  *           own names and added to the end of an m3u content (optional)
  * nick:     netplay nickname
@@ -245,7 +248,7 @@ function sync(FS, populate) {
  *           (optional; without it, STUN only)
  * progress: (loaded, total) while the content downloads
  */
-export async function play({ canvas, core, content, entry, playlist = [], nick, config = {},
+export async function play({ canvas, core, content, entry, edit = {}, playlist = [], nick, config = {},
                             options = coreOptions(), turn, progress }) {
   const coreUrl = new URL(core, location.href);
   const [files, { default: factory }, lobby, iceServers] = await Promise.all([
@@ -255,6 +258,9 @@ export async function play({ canvas, core, content, entry, playlist = [], nick, 
     turn ? turnServers(turn) : [],
   ]);
   if (!lobby) console.warn('[player] no lobby.json: netplay has no lobby');
+  for (const file of files)
+    if (edit[file.path])
+      file.data = new TextEncoder().encode(edit[file.path](new TextDecoder().decode(file.data)));
 
   const module = await factory({
     canvas,
