@@ -11,6 +11,7 @@
   <meta property="og:image" content="{{banner}}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="cybergamba:content" content="{{content}}">
+  <meta name="cybergamba:midi" content="{{midi}}">
   <meta name="theme-color" content="#000000">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -77,6 +78,27 @@
         button.addEventListener(type, () => press('keyup', code, key, Number(keyCode)));
     }
 
+    /* #music=<file> plays the MIDI on that SoundFont of midi.json, the
+     * launcher's Music field: the bank goes with the game and the core takes
+     * it from there; without it, the game's own */
+    async function soundfont(file) {
+      const midi = document.querySelector('meta[name="cybergamba:midi"]').content;
+      if (!file || !midi) return [];
+      try {
+        const response = await fetch(midi);
+        if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+        for (const bank of await response.json()) {
+          if (!bank?.url) continue;
+          const url = new URL(bank.url, response.url);
+          if (decodeURIComponent(url.pathname.split('/').pop()) === file) return [url.href];
+        }
+        throw new Error(`no ${file} in it`);
+      } catch (e) {
+        console.warn('[cybergamba] midi.json:', e);
+        return [];
+      }
+    }
+
     /* the title goes in the page as text, never in this script */
     const title = document.querySelector('meta[property="og:title"]').content;
     const loading = document.getElementById('loading');
@@ -86,6 +108,7 @@
         canvas,
         core: 'gamba_libretro.js',
         content: document.querySelector('meta[name="cybergamba:content"]').content,
+        playlist: await soundfont(hashParams().get('music')),
         /* the keys of the buttons in 2004, in a row (Z X C V B N): B A X Y L R */
         config: { input_player1_x: 'c', input_player1_y: 'v', input_player1_l: 'b', input_player1_r: 'n' },
         options: { 'gamba-credits': 'disabled', ...coreOptions() },

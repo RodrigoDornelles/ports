@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:image" content="{{thumb}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="play">
+  <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+
+  <div id="loading">
+    <img class="thumb" src="{{thumb}}" alt="">
+    <p id="status">Loading {{title}}...</p>
+  </div>
+
+  <script src="cache.js"></script>
+
+  <script type="module">
+    /* the game is kept on this device for the next start; the first time,
+     * the worker also takes what loaded before it */
+    keepCache('t6club', '../build.txt');
+
+    import { play, hashParams, coreOptions } from '../retroarch/player.js';
+
+    const title = document.querySelector('meta[property="og:title"]').content;
+    const status = document.getElementById('status');
+    const canvas = document.getElementById('canvas');
+
+    /* the picture is the size of the page in device pixels (css pixels times the pixel ratio, or a phone
+     * screen is blurry), 320 to 1920 a side as the core takes it */
+    const wide = canvas.clientWidth * devicePixelRatio;
+    const high = canvas.clientHeight * devicePixelRatio;
+    const scale = Math.min(1, 1920 / Math.max(wide, high));
+    const side = (pixels) => Math.max(320, Math.round(pixels * scale));
+    /* the page's options (#t6club-orientation=landscape-flip), but 1P vs 2P on one pad is never offered */
+    const settings = {
+      't6club-resolution': `${side(wide)}x${side(high)}`,
+      ...coreOptions(),
+      't6club-player2': 'disabled',
+    };
+
+    /* the content file's [core.options] are the options' defaults, and the only place for a value the core did
+     * not list (RetroArch drops those): every option goes there, and as an option too, for cores of before */
+    function tomlOptions(toml) {
+      for (const [key, value] of Object.entries(settings)) {
+        if (!/^t6club-[a-z0-9-]+$/.test(key)) continue;
+        const line = `${key}="${String(value).replace(/["\r\n]/g, '')}"`;
+        const set = new RegExp(`^${key}=.*$`, 'm');
+        toml = set.test(toml) ? toml.replace(set, () => line) : toml.replace('[core.options]', () => `[core.options]\n${line}`);
+      }
+      return toml;
+    }
+
+    try {
+      await play({
+        canvas,
+        core: 't6club_libretro.js',
+        content: 't6club.zip',
+        entry: 'assets/t6club.toml',
+        edit: { 'assets/t6club.toml': tomlOptions },
+        options: settings,
+        nick: hashParams().get('nick') || '',
+        progress: (loaded, total) => {
+          if (total) status.textContent = `Loading ${title}... ${Math.min(100, Math.round(loaded * 100 / total))}%`;
+        },
+      });
+      document.getElementById('loading').remove();
+    } catch (e) {
+      console.error(e);
+      status.classList.add('error');
+      status.textContent = `Could not start: ${e.message ?? e}`;
+    }
+  </script>
+</body>
+</html>

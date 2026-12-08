@@ -123,18 +123,54 @@ function contentPath(line) {
   return parts.join('/');
 }
 
+/** The files of a zip, as [{ path, data }]. */
+async function unzip(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let end = bytes.length - 22;
+  while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error('not a zip');
+  const text = new TextDecoder();
+  const files = [];
+  let at = view.getUint32(end + 16, true);
+  for (let i = view.getUint16(end + 10, true); i > 0; i--) {
+    const method = view.getUint16(at + 10, true);
+    const size = view.getUint32(at + 20, true);
+    const name = text.decode(bytes.subarray(at + 46, at + 46 + view.getUint16(at + 28, true)));
+    const local = view.getUint32(at + 42, true);
+    at += 46 + view.getUint16(at + 28, true) + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);
+    if (name.endsWith('/')) continue;
+    const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    const packed = bytes.subarray(start, start + size);
+    if (method !== 0 && method !== 8) throw new Error(`${name}: zip method ${method}`);
+    files.push({
+      path: contentPath(name),
+      data: method === 0 ? packed : new Uint8Array(await new Response(
+        new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()),
+    });
+  }
+  return files;
+}
+
 /**
- * The files of the content, as [{ path, data }], the content first: an
+ * The files of the content, as [{ path, data }], the content first: a zip
+ * unpacked, entry (a path inside it) being the content; an
  * m3u playlist with every file it lists, fetched relative to it and kept
  * at the same relative paths, so the core resolves the playlist as on
  * disk; any other content alone. The URLs of more go next to the content
- * under their own names and, in a playlist, are listed at its end.
+ * under their own names and, in a playlist, are listed at its end: content
+ * that is not one becomes one (its name and .m3u) when there are more.
  */
-async function fetchFiles(content, more, progress) {
+async function fetchFiles(content, more, progress, entry) {
   if (content instanceof File)
     return [{ path: contentPath(content.name), data: new Uint8Array(await content.arrayBuffer()) }];
   const url = new URL(content, location.href);
   const name = decodeURIComponent(url.pathname.split('/').pop());
+  if (/\.zip$/i.test(name)) {
+    const files = await unzip(await fetchContent(url, progress));
+    const at = files.findIndex(({ path }) => path === entry);
+    if (at < 0) throw new Error(`${name}: no ${entry} in it`);
+    return [files[at], ...files.filter((_, i) => i !== at)];
+  }
   const m3u = /\.m3u$/i.test(name);
   const entries = [];
   let playlist = null;
@@ -145,6 +181,7 @@ async function fetchFiles(content, more, progress) {
         entries.push({ path: contentPath(line), url: new URL(line, url) });
   } else {
     entries.push({ path: name, url });
+    if (more.length) playlist = `${name}\n`;
   }
   for (const extra of more) {
     const at = new URL(extra, location.href);
@@ -152,7 +189,7 @@ async function fetchFiles(content, more, progress) {
     if (entries.some((entry) => entry.path === path))
       throw new Error(`${path}: already in the content`);
     entries.push({ path, url: at });
-    if (m3u) playlist = playlist.replace(/\s*$/, '\n') + path + '\n';
+    if (playlist !== null) playlist = playlist.replace(/\s*$/, '\n') + path + '\n';
   }
 
   const loaded = new Map();
@@ -166,8 +203,8 @@ async function fetchFiles(content, more, progress) {
       progress?.(sum(loaded), sum(totals));
     }),
   })));
-  if (!m3u) return files;
-  return [{ path: name, data: new TextEncoder().encode(playlist) }, ...files];
+  if (playlist === null) return files;
+  return [{ path: m3u ? name : `${name}.m3u`, data: new TextEncoder().encode(playlist) }, ...files];
 }
 
 /** TURN servers from url, [] when there are none. */
@@ -195,7 +232,12 @@ function sync(FS, populate) {
  * core:     URL of <core>_libretro.js
  * content:  URL of the content, written under its own file name; an m3u
  *           playlist brings the files it lists, at their relative paths;
- *           or a File (one picked on the page), written under its name
+ *           a zip is unpacked and its entry is the content; or a File (one
+ *           picked on the page), written under its name
+ * entry:    the path inside a zip content that the core opens
+ * edit:     { path: (text) => text } rewrites text files of the content
+ *           before the core starts (options RetroArch would drop for not
+ *           being in the core's list of values can go in a file the core reads)
  * playlist: URLs of more files, written next to the content under their
  *           own names and added to the end of an m3u content (optional)
  * nick:     netplay nickname
@@ -206,16 +248,19 @@ function sync(FS, populate) {
  *           (optional; without it, STUN only)
  * progress: (loaded, total) while the content downloads
  */
-export async function play({ canvas, core, content, playlist = [], nick, config = {},
+export async function play({ canvas, core, content, entry, edit = {}, playlist = [], nick, config = {},
                             options = coreOptions(), turn, progress }) {
   const coreUrl = new URL(core, location.href);
   const [files, { default: factory }, lobby, iceServers] = await Promise.all([
-    fetchFiles(content, playlist, progress),
+    fetchFiles(content, playlist, progress, entry),
     import(coreUrl.href),
     lobbyConfig(),
     turn ? turnServers(turn) : [],
   ]);
   if (!lobby) console.warn('[player] no lobby.json: netplay has no lobby');
+  for (const file of files)
+    if (edit[file.path])
+      file.data = new TextEncoder().encode(edit[file.path](new TextDecoder().decode(file.data)));
 
   const module = await factory({
     canvas,

@@ -150,7 +150,7 @@ void retro_get_system_info(struct retro_system_info *info)
     memset(info, 0, sizeof *info);
     info->library_name = GAMBA_CORE;
     info->library_version = GAMBA_VERSION;
-    info->valid_extensions = "exe|zip|rar";
+    info->valid_extensions = "exe|zip|rar|m3u";
     info->need_fullpath = true;
     info->block_extract = true;
 }
@@ -211,6 +211,8 @@ bool retro_load_game(const struct retro_game_info *info)
         gamba_log("%s: %s did not load\n", vfs_exe(), game->name);
     else {
         gamba_log("%s: %s\n", vfs_exe(), game->name);
+        if (vfs_bank())
+            gamba_log("SoundFont %s\n", vfs_bank());
         if (game->players && game->netgame) {
             environ_cb(RETRO_ENVIRONMENT_SET_NETPACKET_INTERFACE, (void *)multiplayer_interface());
             lobby_boot();
