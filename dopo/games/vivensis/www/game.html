@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kit Vx Gamer - {{title}}</title>
+  <meta name="description" content="Play {{title}} in the browser.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Kit Vx Gamer - {{title}}">
+  <meta property="og:description" content="Play {{title}} in the browser.">
+  <meta property="og:image" content="{{banner}}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="vivensis:content" content="{{content}}">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="icon" href="../favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="play">
+  <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+
+  <div class="touch" aria-hidden="true">
+    <canvas class="gpz-joy touch-stick" width="128" height="128"
+            data-gpz-bind="ArrowUp ArrowLeft ArrowDown ArrowRight"></canvas>
+    <canvas class="gpz-btn touch-a" width="64" height="64" data-gpz-bind="KeyX"
+            data-gpz-color="#88888880" data-gpz-color-action="#d6402bc0"></canvas>
+    <canvas class="gpz-btn touch-b" width="64" height="64" data-gpz-bind="KeyZ"
+            data-gpz-color="#88888880" data-gpz-color-action="#e8b04ac0"></canvas>
+    <canvas class="gpz-btn touch-select" width="64" height="32" data-gpz-bind="ShiftRight"
+            data-gpz-color="#88888880" data-gpz-color-action="#4a9be8c0"></canvas>
+    <canvas class="gpz-btn touch-start" width="64" height="32" data-gpz-bind="Enter"
+            data-gpz-color="#88888880" data-gpz-color-action="#4a9be8c0"></canvas>
+  </div>
+
+  <div id="loading">
+    <img class="banner" src="{{banner}}" alt="">
+    <p id="status">Loading {{title}}...</p>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/gamepadzilla@1.2.0/dist/gamepadzilla.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/em-fceux@2.2.0/dist/fceux.js"></script>
+  <script src="cache.js"></script>
+
+  <script type="module">
+    keepCache('vivensis', '../build.txt');
+
+    const title = document.querySelector('meta[property="og:title"]').content;
+    const loading = document.getElementById('loading');
+    const status = document.getElementById('status');
+    try {
+      const url = document.querySelector('meta[name="vivensis:content"]').content;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`${response.status} ${url}`);
+      const rom = new Uint8Array(await response.arrayBuffer());
+
+      const fceux = await FCEUX();
+      if (!fceux.init('#canvas')) throw new Error('no WebGL');
+      fceux.loadGame(rom, 'game.nes');
+
+      /* A, B, Select, Start, Up, Down, Left, Right: the bits of the pad */
+      const keys = { KeyX: 0, KeyZ: 1, ShiftLeft: 2, ShiftRight: 2, Enter: 3,
+                     ArrowUp: 4, ArrowDown: 5, ArrowLeft: 6, ArrowRight: 7 };
+      let bits = 0;
+      for (const type of ['keydown', 'keyup'])
+        addEventListener(type, (event) => {
+          const bit = keys[event.code];
+          if (bit === undefined) return;
+          /* the emulator hears keys too: only the pad's go to it */
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          bits = type === 'keydown' ? bits | 1 << bit : bits & ~(1 << bit);
+          fceux.setControllerBits(bits);
+        }, true);
+
+      /* browsers keep the sound off until the player does something */
+      const sound = () => fceux._audioContext?.resume();
+      sound();
+      for (const type of ['pointerdown', 'keydown'])
+        addEventListener(type, sound, { once: true });
+      loading.remove();
+
+      const frame = () => { fceux.update(); requestAnimationFrame(frame); };
+      frame();
+    } catch (e) {
+      console.error(e);
+      status.classList.add('error');
+      status.textContent = `Could not start: ${e.message ?? e}`;
+    }
+  </script>
+</body>
+</html>

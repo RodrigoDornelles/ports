@@ -1,0 +1,76 @@
+/* the game page; the catalog is the site's, dopo/www/site.css */
+:root {
+  --bg: #0d0b0a;
+  --text: #e9e0d6;
+  --muted: #9a8a7e;
+  --ok: #e8b04a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body.play { overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+
+/* the picture is 256x240, shown at 4:3 as on a TV */
+#canvas {
+  display: block;
+  width: min(100vw, 133.33vh);
+  height: min(75vw, 100vh);
+  margin: 0 auto;
+  background: #000;
+  image-rendering: pixelated;
+}
+
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+  background: var(--bg);
+}
+
+/* the banners are 320x200 */
+#loading .banner {
+  display: block;
+  width: min(640px, 100%, 120vh);
+  aspect-ratio: 320 / 200;
+  image-rendering: pixelated;
+  background: #000;
+}
+
+#status { margin: 0; text-align: center; color: var(--muted); }
+#status.error { color: var(--ok); }
+
+/* touch controls, only on touch screens: the stick and Select and Start
+ * below the picture when held upright, over it when sideways */
+.touch { display: none; }
+
+.touch canvas {
+  position: fixed;
+  z-index: 2;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.touch-stick { left: 4vmin; bottom: 16vmin; width: 40vmin; height: 40vmin; }
+.touch-a { right: 2vmin; bottom: 26vmin; width: 18vmin; height: 18vmin; }
+.touch-b { right: 22vmin; bottom: 18vmin; width: 18vmin; height: 18vmin; }
+.touch-select { left: calc(50% - 20vmin); bottom: 3vmin; width: 18vmin; height: 9vmin; }
+.touch-start { left: calc(50% + 2vmin); bottom: 3vmin; width: 18vmin; height: 9vmin; }
+
+@media (hover: none) and (pointer: coarse) {
+  .touch { display: block; }
+}
