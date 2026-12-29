@@ -25,6 +25,7 @@
         "PORTS_USE_GAMBA_LIBRETRO": "ON",
         "PORTS_USE_T6CLUB_LIBRETRO": "ON",
         "PORTS_USE_RETROARCH": "ON",
+        "PORTS_USE_VIVENSIS": "ON",
         "DOPO_USE_BALATRO_WEB_PATCH": "ON"
       }
     }

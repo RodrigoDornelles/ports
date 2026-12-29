@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+{{> head}}
+</head>
+<body>
+  <main>
+{{> header}}
+    <p class="lead">All the homebrew games that come with the Kit Gamer for the Vivensis VX10 satellite receiver. Play them here, or download the flash drive backup.</p>
+    <nav class="games" id="games" aria-label="Games">
+      <a class="game download" href="https://github.com/mayllamorais/vivensis-kit-gamer/archive/refs/heads/main.zip" download="vivensis-kit-gamer.zip">Download<span>All games</span></a>
+    </nav>
+  </main>
+
+  <script type="module">
+    /* the games of games.json (the build's list: id, title, content, banner, tags) */
+    const games = await (await fetch('games.json')).json();
+    const download = document.querySelector('#games .download');
+    for (const game of games) {
+      const card = document.createElement('a');
+      card.className = 'game';
+      card.href = `${game.id}.html`;
+      const art = document.createElement('img');
+      art.className = 'banner';
+      art.alt = '';
+      art.loading = 'lazy';
+      if (game.banner) art.src = game.banner;
+      const title = document.createElement('strong');
+      title.textContent = game.title;
+      card.append(art, title);
+      download.before(card);
+    }
+  </script>
+</body>
+</html>

@@ -27,6 +27,7 @@ option(PORTS_USE_GAMBA_LIBRETRO "build gamba_libretro core (CyberGamba: Street C
 option(PORTS_USE_T6CLUB_LIBRETRO "build the T6 Club core from its repository (wasm only)" ${PORTS_WASM})
 option(PORTS_USE_RETROARCH "build RetroArch's web player with the cores (wasm only)" ${PORTS_WASM})
 option(DOPO_USE_BALATRO_WEB_PATCH "build the Balatro patcher page" OFF)
+option(PORTS_USE_VIVENSIS "build the Kit VX Gamer pages (NES games played by em-fceux, wasm only)" ${PORTS_WASM})
 
 include(dopo/cmake/dopo.cmake)
 
@@ -43,6 +44,10 @@ if (EMSCRIPTEN)
     if (PORTS_USE_GAMBA_LIBRETRO)
         set(dopo_home_cybergamba "cybergamba=1")
     endif()
+    set(dopo_home_vivensis "")
+    if (PORTS_USE_VIVENSIS)
+        set(dopo_home_vivensis "vivensis=1")
+    endif()
     set(dopo_home_t6club "")
     if (PORTS_USE_T6CLUB_LIBRETRO)
         set(dopo_home_t6club "t6club=1")
@@ -50,7 +55,7 @@ if (EMSCRIPTEN)
     dopo_www_page("${PORTS_DIST}/index.html" "${DOPO_DIR}/www/index.html"
         "title=Dornelles Ports"
         "description=Classic games ported to the browser and to TV boxes, alone or with friends."
-        "title_before=Dornelles " "title_accent=Ports" ${dopo_home_balatro} ${dopo_home_cybergamba} ${dopo_home_t6club}
+        "title_before=Dornelles " "title_accent=Ports" ${dopo_home_balatro} ${dopo_home_cybergamba} ${dopo_home_vivensis} ${dopo_home_t6club}
         "image=https://raw.githubusercontent.com/RodrigoDornelles/ports/refs/heads/main/dopo/assets/android-chrome-512x512.png"
         "card=summary")
     add_custom_target(dopo_www ALL DEPENDS "${PORTS_DIST}/index.html")
@@ -58,6 +63,10 @@ endif()
 
 if (DOPO_USE_BALATRO_WEB_PATCH)
     include(dopo/cmake/balatro.cmake)
+endif()
+
+if (EMSCRIPTEN AND PORTS_USE_VIVENSIS)
+    include(dopo/games/vivensis/vivensis.cmake)
 endif()
 
 if (PORTS_USE_SDL_LIBRETRO)
