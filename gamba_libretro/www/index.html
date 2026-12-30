@@ -23,9 +23,25 @@
           <span>Resolution</span>
           <select disabled><option>Original</option></select>
         </label>
-        <label class="field">
-          <span>Ratio</span>
-          <select disabled><option>4:3</option></select>
+        <label class="field" data-game="madrugaworld">
+          <span>Music</span>
+          <select name="gamba-mw-synth">
+            <option value="fm" selected>FM</option>
+            <option value="wt">Wavetable</option>
+          </select>
+        </label>
+        <label class="field" data-game="streetchaves">
+          <span>Level</span>
+          <select name="gamba-sc-nivel">
+            <option>1</option><option>2</option><option>3</option><option selected>4</option>
+            <option>5</option><option>6</option><option>7</option><option>8</option>
+          </select>
+        </label>
+        <label class="field" data-game="chavesarena">
+          <span>Level</span>
+          <select name="gamba-ca-nivel">
+            <option>1</option><option>2</option><option>3</option><option selected>4</option><option>5</option>
+          </select>
         </label>
         <button type="submit" class="go">Play</button>
       </div>
@@ -144,6 +160,11 @@
       for (const field of form.querySelectorAll('[data-tag]'))
         for (const control of field.querySelectorAll('input, select'))
           control.disabled = !game?.tags.includes(field.dataset.tag);
+      /* a game's own options (gamba-<two letters>-*) show for it alone */
+      for (const field of form.querySelectorAll('[data-game]')) {
+        field.hidden = field.dataset.game !== game?.id;
+        field.querySelector('select').disabled = field.hidden;
+      }
     }
     syncGame();
     form.addEventListener('change', () => { syncGame(); store(); });

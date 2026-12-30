@@ -131,6 +131,8 @@ void media_rewind(int player);
 uint32_t media_length(int player);
 uint32_t media_position(int player);
 void media_advance(uint32_t ms);
+void media_synth(bool fm);
+void media_mix(int32_t *mix, size_t frames);
 void media_close(void);
 
 /* TDXSound: the waves mixed into 44100 Hz stereo */

@@ -74,6 +74,7 @@ void dx_mix(int16_t *out, size_t frames)
                 channel[k].pos += channel[k].step;
             }
         }
+        media_mix(mix, n);
         for (size_t i = 0; i < 2 * n; i++)
             out[i] = (int16_t)(mix[i] > 32767 ? 32767 : mix[i] < -32768 ? -32768 : mix[i]);
         out += 2 * n;

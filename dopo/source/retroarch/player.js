@@ -157,7 +157,8 @@ async function unzip(bytes) {
  * m3u playlist with every file it lists, fetched relative to it and kept
  * at the same relative paths, so the core resolves the playlist as on
  * disk; any other content alone. The URLs of more go next to the content
- * under their own names and, in a playlist, are listed at its end.
+ * under their own names and, in a playlist, are listed at its end: content
+ * that is not one becomes one (its name and .m3u) when there are more.
  */
 async function fetchFiles(content, more, progress, entry) {
   if (content instanceof File)
@@ -180,6 +181,7 @@ async function fetchFiles(content, more, progress, entry) {
         entries.push({ path: contentPath(line), url: new URL(line, url) });
   } else {
     entries.push({ path: name, url });
+    if (more.length) playlist = `${name}\n`;
   }
   for (const extra of more) {
     const at = new URL(extra, location.href);
@@ -187,7 +189,7 @@ async function fetchFiles(content, more, progress, entry) {
     if (entries.some((entry) => entry.path === path))
       throw new Error(`${path}: already in the content`);
     entries.push({ path, url: at });
-    if (m3u) playlist = playlist.replace(/\s*$/, '\n') + path + '\n';
+    if (playlist !== null) playlist = playlist.replace(/\s*$/, '\n') + path + '\n';
   }
 
   const loaded = new Map();
@@ -201,8 +203,8 @@ async function fetchFiles(content, more, progress, entry) {
       progress?.(sum(loaded), sum(totals));
     }),
   })));
-  if (!m3u) return files;
-  return [{ path: name, data: new TextEncoder().encode(playlist) }, ...files];
+  if (playlist === null) return files;
+  return [{ path: m3u ? name : `${name}.m3u`, data: new TextEncoder().encode(playlist) }, ...files];
 }
 
 /** TURN servers from url, [] when there are none. */

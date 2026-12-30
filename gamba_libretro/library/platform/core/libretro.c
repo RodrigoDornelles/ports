@@ -60,6 +60,15 @@ const char *gamba_option(const char *key)
     return environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) ? var.value : NULL;
 }
 
+/* the options, the core's and the game's */
+static void configure(void)
+{
+    const char *synth = gamba_option("gamba-mw-synth");
+    media_synth(!synth || strcmp(synth, "wt"));
+    if (game->configure)
+        game->configure();
+}
+
 /* every pad's buttons as the keys of the originals' keyboard */
 static void describe(void)
 {
@@ -150,7 +159,7 @@ void retro_get_system_info(struct retro_system_info *info)
     memset(info, 0, sizeof *info);
     info->library_name = GAMBA_CORE;
     info->library_version = GAMBA_VERSION;
-    info->valid_extensions = "exe|zip|rar";
+    info->valid_extensions = "exe|zip|rar|m3u";
     info->need_fullpath = true;
     info->block_extract = true;
 }
@@ -217,8 +226,7 @@ bool retro_load_game(const struct retro_game_info *info)
         }
         form_baseline();
         interval = game->interval;
-        if (game->configure)
-            game->configure();
+        configure();
         describe();
         return true;
     }
@@ -313,8 +321,8 @@ void retro_run(void)
 {
     input_poll_cb();
     bool changed = false;
-    if (game->configure && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &changed) && changed)
-        game->configure();
+    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &changed) && changed)
+        configure();
     if (game->players && lobby_frame(pad(0))) {
         for (unsigned p = 0; p < GAMBA_PADS; p++)
             swallowed[p] = pad(p);
@@ -510,7 +518,7 @@ int gamba_net_game(void)
 
 int gamba_net_level(void)
 {
-    return gamba_level();
+    return gamba_level(game->level);
 }
 
 int gamba_net_credits(void)

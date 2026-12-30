@@ -13,13 +13,13 @@
  * (FormKeyDown: B A X Y L are 1 to 5, START 1, SELECT Esc); player 2's
  * (joyGetPos) the directions and four buttons */
 
-/* gamba-level in place of its DIFICULDADE (1 to 5), every frame, as its
+/* gamba-ca-nivel in place of its DIFICULDADE (1 to 5), every frame, as its
  * DEBUG-DIFICULDADE screen asks before each fight */
 static int level;
 
 static void configure(void)
 {
-    level = gamba_level();
+    level = gamba_level("gamba-ca-nivel");
 }
 
 /* the window's size: the game's square ones (the 640, 800, 1024 or 1280
@@ -58,7 +58,9 @@ static int frame(const uint16_t held[GAMBA_PADS], const uint16_t pressed[GAMBA_P
     return chavesarena_frame(pressed_keys, gamba_keys(keys, pressed, pressed_keys));
 }
 
-static const struct retro_variable options[] = { { NULL, NULL } };
+static const struct retro_variable options[] = {
+    { "gamba-ca-nivel", "Chaves Arena level; 4|1|2|3|5" }, { NULL, NULL },
+};
 
 static const char *const picks[] = { "CHAVES", "SEU MADRUGA", NULL };
 static const char *const places[] = { "ALEAT\xD3RIO", "VILA", "CASA DO SEU MADRUGA", NULL };
@@ -86,6 +88,7 @@ const gamba_game_t chavesarena_game = {
     .load = load,
     .unload = unload,
     .configure = configure,
+    .level = "gamba-ca-nivel",
     .state = state,
     .players = 2,
     .netgame = netgame,

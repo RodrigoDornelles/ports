@@ -12,8 +12,11 @@ const char *gamba_save_dir(void);
 const uint8_t *gamba_exe(size_t *size);
 
 /* the game's files: the folder of the Chaves.exe given as content, or a .zip
- * holding it; names are relative to the exe's folder, '/' separated and
- * matched without case, as Windows did */
+ * or .rar holding it, or a .m3u playlist, which lists the game first and more
+ * after it, put over it in that order: archives (mods, whose files take the
+ * place of the game's of the same name) and other files (by the name the playlist writes, without its ./ and
+ * ../), paths relative to the playlist; names are relative to the exe's
+ * folder, '/' separated and matched without case, as Windows did */
 bool vfs_open(const char *content);
 void vfs_close(void);
 const char *vfs_exe(void);
@@ -74,7 +77,6 @@ typedef struct {
 } wave_t;
 
 bool wave_parse(const uint8_t *data, size_t size, wave_t *out);
-
 /* the game's settings, kept as key=value in streetchaves.ini of the frontend's
  * save folder (none: they are not kept) */
 void config_open(const char *dir);

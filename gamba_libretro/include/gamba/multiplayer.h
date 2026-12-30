@@ -13,7 +13,7 @@
  * the hash that says the two still agree. The frontend only carries packets:
  * it stops keeping the pads together itself while the interface is set. */
 
-#define GAMBA_PROTOCOL "gamba-3"
+#define GAMBA_PROTOCOL "gamba-4"
 #define GAMBA_VERSION "0.3"
 #define GAMBA_CORE "CyberGamba"
 

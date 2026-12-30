@@ -23,6 +23,10 @@ Madruga World (`library/game/madrugaworld/`, lifted as `x86mw_<function>.c`) is 
 
 In the browser (the `wasm` preset), the core is linked into RetroArch's web player: `dist/cybergamba/` has the launcher (`www/index.html`: the games as cards, with their tags, Play with the player name and the options of the game picked, Download) and a page per game (`www/game.html` rendered by `scripts/games.nim`, `streetchaves.html`, `chavesarena.html`...: the id is the archive's name up to its first `_` or `.`), which plays the game as hosted. The games, their banners and tags are a `games.json` published with them (`GAMBA_GAMES_URL`, `abandonwares/games.json` of RodrigoDornelles/RodrigoDornelles: `[{"title", "url", "banner", "tags"}]`, url and banner relative to it), read at configure time like PrBoomTV's.
 
+A game can be loaded as a `.m3u` playlist (paths relative to it), which is how a game takes mods: the first `.zip`, `.rar` or `.exe` is the game, the other archives after it go over it (a file of the same name is replaced, the archive's folder found by where its files match the game's), and any other file goes over the game's by the name the playlist writes it (without its `./` and `../`). Madruga World's MIDI plays on SoniVox (`delphix/media.c`), on its wavetable sounds or its FM ones (`gamba-mw-synth`, `fm`, the default, or `wt`).
+
+The option of every game is `gamba-credits`; a game's own are `gamba-<two letters of the game>-<name>`: `gamba-mw-synth` (Madruga World), `gamba-sc-nivel` (Street Chaves, 1 to 8) and `gamba-ca-nivel` (Chaves Arena, 1 to 5), both 4 by default. In the browser the launcher shows each game's own fields only for it.
+
 The settings live in `streetchaves.ini` of the frontend's save folder; without it, a `Chaves.dat` of the original beside the exe is read, as are the unlock files (`Churros.dat`, `Satanas.dat`, `SC01.dat`...).
 
 The font is [Comic Relief](https://github.com/loudifier/Comic-Relief) (OFL), metric-compatible with the Comic Sans MS the game took from Windows.

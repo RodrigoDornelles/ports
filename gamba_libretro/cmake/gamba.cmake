@@ -121,6 +121,23 @@ dopo_nim_library(gamba_game "${GAMBA_DIR}/library/gamba.nim"
     "--path:${GAMBA_LIFTED}")
 target_include_directories(gamba_game PRIVATE "${GAMBA_DIR}/include")
 
+# SoniVox (Apache-2.0), the MIDI's synth, with its wavetable and FM sounds
+set(SONIVOX_VERSION "86bd07341078084cb9f224b9e7d508fbf4751af0")
+set(SONIVOX_DOWNLOAD "https://github.com/EmbeddedSynth/sonivox/archive/${SONIVOX_VERSION}.tar.gz")
+set(SONIVOX_DIR "${CMAKE_SOURCE_DIR}/vendor/sonivox")
+if (NOT EXISTS "${SONIVOX_DIR}/CMakeLists.txt")
+    FetchContent_Populate(sonivox URL ${SONIVOX_DOWNLOAD} SOURCE_DIR ${SONIVOX_DIR})
+endif()
+function(gamba_add_sonivox)
+    foreach(option BUILD_SHARED_LIBS BUILD_TESTING BUILD_APPLICATION SF2_SUPPORT ZLIB_SUPPORT MP3_SUPPORT)
+        set(${option} OFF)
+    endforeach()
+    add_subdirectory("${SONIVOX_DIR}" "${CMAKE_BINARY_DIR}/sonivox" EXCLUDE_FROM_ALL)
+    set_target_properties(sonivox PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_compile_options(sonivox PRIVATE -w)
+endfunction()
+gamba_add_sonivox()
+
 add_library(gamba_unrar STATIC "${GAMBA_UNRAR_DIR}/dmc_unrar.c")
 target_include_directories(gamba_unrar PUBLIC "${GAMBA_UNRAR_DIR}")
 target_compile_definitions(gamba_unrar PRIVATE _FILE_OFFSET_BITS=64)
@@ -136,7 +153,7 @@ if (EMSCRIPTEN)
     # RetroArch's web player links one archive: the games' and dmc_unrar's
     # objects go into it
     add_library(gamba_libretro STATIC "${gamba_files}"
-        $<TARGET_OBJECTS:gamba_game> $<TARGET_OBJECTS:gamba_unrar>)
+        $<TARGET_OBJECTS:gamba_game> $<TARGET_OBJECTS:gamba_unrar> $<TARGET_OBJECTS:sonivox>)
     set_target_properties(gamba_libretro PROPERTIES OUTPUT_NAME "gamba_libretro_emscripten")
 else()
     add_library(gamba_libretro SHARED "${gamba_files}")
@@ -144,12 +161,13 @@ else()
 endif()
 target_include_directories(gamba_libretro PRIVATE "${GAMBA_DIR}/include" "${GAMBA_INCLUDE_GENERATED}" "${DOPO_DIR}/include")
 target_include_directories(gamba_libretro SYSTEM PRIVATE "${GAMBA_LIBRETRO_DIR}" "${GAMBA_STB_DIR}")
-target_compile_definitions(gamba_libretro PRIVATE _DEFAULT_SOURCE)
+target_include_directories(gamba_libretro PRIVATE $<TARGET_PROPERTY:sonivox,INTERFACE_INCLUDE_DIRECTORIES>)
+target_compile_definitions(gamba_libretro PRIVATE _DEFAULT_SOURCE SONIVOX_STATIC_DEFINE)
 # -ffp-contract=off: no fused multiply-add where the compiler finds one, which
 # only some architectures have, so the floats come out the same on all
 target_compile_options(gamba_libretro PRIVATE -Wall -Wextra -fwrapv -ffp-contract=off)
 target_compile_options(gamba_game PRIVATE -ffp-contract=off)
-target_link_libraries(gamba_libretro PRIVATE gamba_game gamba_unrar m ${CMAKE_DL_LIBS})
+target_link_libraries(gamba_libretro PRIVATE gamba_game gamba_unrar sonivox m ${CMAKE_DL_LIBS})
 set_target_properties(gamba_libretro PROPERTIES
     C_EXTENSIONS OFF
     PREFIX ""

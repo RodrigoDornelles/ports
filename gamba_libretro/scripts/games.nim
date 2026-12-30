@@ -5,7 +5,7 @@
 ## Every game of --games ({"title", "url", "banner", "tags"}, url and banner
 ## relative to the games.json, published at --url) gets <output>/<id>.html,
 ## the mustache --template with {{id}}, {{title}}, {{content}} (the game's
-## URL) and {{banner}} (the banner's URL); the id is the archive's name up to
+## URL), {{banner}} (the banner's URL); the id is the archive's name up to
 ## its first '_' or '.', spaces dropped (StreetChaves_1.5A.rar: streetchaves.html,
 ## Zombie Cavalera.nes: zombiecavalera.html); spaces in URLs become %20. The index's
 ## list goes to <output>/games.json: id, title, content and banner URLs and
