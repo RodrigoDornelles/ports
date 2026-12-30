@@ -1,6 +1,6 @@
 # CyberGamba core for Libretro
 
-> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004), Madruga World (2003), Madruga Goes Home (2004), Highway Crossing Madruga (2004), Madruga from Mars (2003), Codename Madruga (2004), Fainou Faiti (2003) and Chaves Arena (2006) play; Madruga World without its MIDI music yet, Chaves Arena only with a frontend that gives OpenGL ES 2.0.
+> The Delphi games of Cybergamba brought back as one libretro core: their logic redone as the originals wrote it, on the files of the game you already have. Street Chaves (2004), Madruga World (2003), Madruga Goes Home (2004), Highway Crossing Madruga (2004), Madruga from Mars (2003), Codename Madruga (2004), Fainou Faiti (2003) and Chaves Arena (2006) play; Chaves Arena only with a frontend that gives OpenGL ES 2.0.
 
 Load the game's exe (`Chaves.exe`, `Madrugaworld.exe`, `MadrugaHome.exe`, `HighwayMadruga.exe`, `MadrugaMars.exe`, `CodenameMadruga.exe`, `FAINOUF.exe`, `ChavesArena.exe`) from its folder, or a `.zip` or `.rar` (RAR 1.5 to 5, through [dmc_unrar](https://github.com/DrMcCoy/dmc_unrar), GPL-2.0-or-later) holding that folder. The core reads the pictures and waves of the folders and of the exe itself; nothing of the game is in this repository.
 
@@ -23,7 +23,7 @@ Madruga World (`library/game/madrugaworld/`, lifted as `x86mw_<function>.c`) is 
 
 In the browser (the `wasm` preset), the core is linked into RetroArch's web player: `dist/cybergamba/` has the launcher (`www/index.html`: the games as cards, with their tags, Play with the player name and the options of the game picked, Download) and a page per game (`www/game.html` rendered by `scripts/games.nim`, `streetchaves.html`, `chavesarena.html`...: the id is the archive's name up to its first `_` or `.`), which plays the game as hosted. The games, their banners and tags are a `games.json` published with them (`GAMBA_GAMES_URL`, `abandonwares/games.json` of RodrigoDornelles/RodrigoDornelles: `[{"title", "url", "banner", "tags"}]`, url and banner relative to it), read at configure time like PrBoomTV's.
 
-A game can be loaded as a `.m3u` playlist (paths relative to it), which is how a game takes mods: the first `.zip`, `.rar` or `.exe` is the game, the other archives after it go over it (a file of the same name is replaced, the archive's folder found by where its files match the game's), and any other file goes over the game's by the name the playlist writes it (without its `./` and `../`). Madruga World's MIDI plays on SoniVox (`delphix/media.c`), on its wavetable sounds or its FM ones (`gamba-mw-synth`, `fm`, the default, or `wt`).
+Madruga World's MIDI plays on SoniVox (`delphix/media.c`), on its wavetable sounds or its FM ones (`gamba-mw-synth`, `fm`, the default, or `wt`).
 
 The option of every game is `gamba-credits`; a game's own are `gamba-<two letters of the game>-<name>`: `gamba-mw-synth` (Madruga World), `gamba-sc-nivel` (Street Chaves, 1 to 8) and `gamba-ca-nivel` (Chaves Arena, 1 to 5), both 4 by default. In the browser the launcher shows each game's own fields only for it.
 

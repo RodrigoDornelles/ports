@@ -159,7 +159,7 @@ void retro_get_system_info(struct retro_system_info *info)
     memset(info, 0, sizeof *info);
     info->library_name = GAMBA_CORE;
     info->library_version = GAMBA_VERSION;
-    info->valid_extensions = "exe|zip|rar|m3u";
+    info->valid_extensions = "exe|zip|rar";
     info->need_fullpath = true;
     info->block_extract = true;
 }
