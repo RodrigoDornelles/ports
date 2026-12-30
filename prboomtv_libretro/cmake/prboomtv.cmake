@@ -1,4 +1,6 @@
-include("${CMAKE_SOURCE_DIR}/dopo/cmake/fluidlite.cmake")
+set(PRBOOM_VERSION "c6e0fcb8325fc7969c91387f56c63433de0f1a53")
+set(PRBOOM_DOWNLOAD "https://github.com/libretro/libretro-prboom/archive/${PRBOOM_VERSION}.tar.gz")
+set(PRBOOM_DIR "${CMAKE_SOURCE_DIR}/vendor/prboom")
 
 get_filename_component(PRBOOMTV_DIR "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 
@@ -14,6 +16,10 @@ set(STB_DIR "${CMAKE_SOURCE_DIR}/vendor/stb")
 set(JSMN_VERSION "v1.1.0")
 set(JSMN_DOWNLOAD "https://raw.githubusercontent.com/zserge/jsmn/${JSMN_VERSION}")
 set(JSMN_DIR "${CMAKE_SOURCE_DIR}/vendor/jsmn")
+
+if (NOT EXISTS "${PRBOOM_DIR}/src")
+    FetchContent_Populate(prboom URL ${PRBOOM_DOWNLOAD} SOURCE_DIR ${PRBOOM_DIR})
+endif()
 
 # version major: PrBoom's own (PACKAGE_VERSION in its config.h)
 file(STRINGS "${PRBOOM_DIR}/src/config.h" prboom_package_version
@@ -250,8 +256,28 @@ set(prboomtv_upstream_files
     libretro/libretro-common/rthreads/retro_eventcount.c
 )
 
-# upstream's WANT_FLUIDSYNTH=1, the MIDI player on fluidlite (dopo/cmake/fluidlite.cmake),
-# which the core builds on every platform
+# upstream's WANT_FLUIDSYNTH=1, the MIDI player on fluidlite, which the core
+# builds on every platform; its .sf3 samples decode with rvorbis instead of
+# libvorbis and libogg (library/core/enhancements/midi/vorbis.c)
+set(prboomtv_fluidlite_files
+    deps/fluidlite/src/fluid_chan.c
+    deps/fluidlite/src/fluid_chorus.c
+    deps/fluidlite/src/fluid_conv.c
+    deps/fluidlite/src/fluid_defsfont.c
+    deps/fluidlite/src/fluid_dsp_float.c
+    deps/fluidlite/src/fluid_gen.c
+    deps/fluidlite/src/fluid_hash.c
+    deps/fluidlite/src/fluid_list.c
+    deps/fluidlite/src/fluid_mod.c
+    deps/fluidlite/src/fluid_ramsfont.c
+    deps/fluidlite/src/fluid_rev.c
+    deps/fluidlite/src/fluid_settings.c
+    deps/fluidlite/src/fluid_synth.c
+    deps/fluidlite/src/fluid_sys.c
+    deps/fluidlite/src/fluid_tuning.c
+    deps/fluidlite/src/fluid_voice.c
+)
+list(APPEND prboomtv_upstream_files ${prboomtv_fluidlite_files})
 
 if (EMSCRIPTEN)
     # linked into RetroArch (dopo/cmake/retroarch.cmake), which brings
@@ -358,8 +384,7 @@ target_include_directories(prboomtv_libretro BEFORE PRIVATE "${PRBOOMTV_DIR}/inc
 target_include_directories(prboomtv_libretro SYSTEM PRIVATE
     "${PRBOOMTV_TREE}" "${PRBOOMTV_TREE}/src" "${PRBOOMTV_TREE}/libretro"
     "${PRBOOMTV_TREE}/libretro/libretro-common/include"
-    "${PRBOOMTV_GENERATED}" "${JSMN_DIR}")
-dopo_fluidlite(prboomtv_libretro)
+    "${PRBOOMTV_GENERATED}" "${JSMN_DIR}" "${PRBOOMTV_TREE}/deps/fluidlite/include")
 target_compile_definitions(prboomtv_libretro PRIVATE
     HAVE_RVORBIS HAVE_RMP3 HAVE_RMODTRACKER HAVE_RWAV HAVE_RPNG HAVE_RJPEG HAVE_LIBFLUIDSYNTH
     INLINE=inline _POSIX_C_SOURCE=199309L _DEFAULT_SOURCE
@@ -442,7 +467,14 @@ if (EMSCRIPTEN)
     list(APPEND prboomtv_www_outputs "${prboomtv_www}/index.html")
 
     # the index's Music tab: upstream's MIDI players alone, the OPL and
-    # fluidlite, which render a song of the game's WAD for the page (library/music)
+    # fluidlite with the core's patches, which render a song of the game's
+    # WAD for the page (library/music)
+    set(prboomtv_music_files "")
+    foreach(file ${prboomtv_files})
+        if (file MATCHES "/deps/fluidlite/src/")
+            list(APPEND prboomtv_music_files "${file}")
+        endif()
+    endforeach()
     add_executable(prboomtv_music
         "${PRBOOMTV_DIR}/library/music/music.c"
         "${PRBOOMTV_DIR}/library/music/opl.c"
@@ -454,11 +486,12 @@ if (EMSCRIPTEN)
         "${PRBOOMTV_TREE}/src/mus2mid.c"
         "${PRBOOMTV_TREE}/src/memio.c"
         "${PRBOOMTV_TREE}/libretro/libretro-common/formats/vorbis/rvorbis.c"
-        "${PRBOOMTV_TREE}/libretro/libretro-common/encodings/encoding_crc32.c")
-    dopo_fluidlite(prboomtv_music)
+        "${PRBOOMTV_TREE}/libretro/libretro-common/encodings/encoding_crc32.c"
+        ${prboomtv_music_files})
     # fluid.c includes the patched flplayer.c of the tree
     target_include_directories(prboomtv_music SYSTEM PRIVATE
-        "${PRBOOMTV_TREE}" "${PRBOOMTV_TREE}/src" "${PRBOOMTV_TREE}/libretro/libretro-common/include")
+        "${PRBOOMTV_TREE}" "${PRBOOMTV_TREE}/src" "${PRBOOMTV_TREE}/libretro/libretro-common/include"
+        "${PRBOOMTV_TREE}/deps/fluidlite/include" "${PRBOOMTV_TREE}/deps/fluidlite/src")
     target_compile_definitions(prboomtv_music PRIVATE INLINE=inline _DEFAULT_SOURCE HAVE_LIBFLUIDSYNTH)
     set_target_properties(prboomtv_music PROPERTIES
         C_STANDARD 99
