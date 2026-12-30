@@ -245,6 +245,7 @@ bool dx_waves_load(int list, int index, const char *name)
         gamba_log("cannot load the wave %s\n", name);
         return false;
     }
+    dx_stop(&s->wave);
     free(s->data);
     free(s->name);
     s->data = data;
@@ -305,13 +306,17 @@ void dx_waves_loop(int list, int index, bool looped)
         form.waves[list].item[index].looped = looped;
 }
 
-/* Items[index].Play: each call plays the wave once more, over the others,
- * over and over if the item is Looped */
+/* Items[index].Play: each call plays the wave once more, over the others;
+ * a Looped item has one buffer, which starts again */
 void dx_waves_play(int list, int index)
 {
     const wave_t *w = dx_waves_get(list, index);
-    if (w)
-        dx_play(w, form.waves[list].item[index].looped);
+    if (!w)
+        return;
+    bool looped = form.waves[list].item[index].looped;
+    if (looped)
+        dx_stop(w);
+    dx_play(w, looped);
 }
 
 void dx_waves_stop(int list, int index)
