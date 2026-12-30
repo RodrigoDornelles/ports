@@ -1,11 +1,11 @@
 ## games: the web build's game pages, from a published games.json.
 ##
-## usage: games --games <games.json> --url <its url> --template <game.html> --midi <midi.json url> --output <dir>
+## usage: games --games <games.json> --url <its url> --template <game.html> --output <dir>
 ##
 ## Every game of --games ({"title", "url", "banner", "tags"}, url and banner
 ## relative to the games.json, published at --url) gets <output>/<id>.html,
 ## the mustache --template with {{id}}, {{title}}, {{content}} (the game's
-## URL), {{banner}} (the banner's URL) and {{midi}} (--midi); the id is the archive's name up to
+## URL), {{banner}} (the banner's URL); the id is the archive's name up to
 ## its first '_' or '.', spaces dropped (StreetChaves_1.5A.rar: streetchaves.html,
 ## Zombie Cavalera.nes: zombiecavalera.html); spaces in URLs become %20. The index's
 ## list goes to <output>/games.json: id, title, content and banner URLs and
@@ -28,17 +28,16 @@ proc gameId(url: string): string =
   if result == "" or not result.allCharsInSet({'a'..'z', '0'..'9', '-'}):
     fail "url '" & url & "' makes no page name"
 
-const usage = "usage: games --games <games.json> --url <its url> --template <game.html> --midi <midi.json url> --output <dir>"
+const usage = "usage: games --games <games.json> --url <its url> --template <game.html> --output <dir>"
 
 proc main() =
-  var gamesPath, url, templatePath, midi, output: string
+  var gamesPath, url, templatePath, output: string
   for kind, key, value in getopt(longNoVal = @["help"]):
     if kind != cmdLongOption: fail "unexpected argument '" & key & "'"
     case key
     of "games": gamesPath = value
     of "url": url = value
     of "template": templatePath = value
-    of "midi": midi = value
     of "output": output = value
     of "help":
       echo usage
@@ -71,7 +70,6 @@ proc main() =
     values["title"] = title
     values["content"] = content
     values["banner"] = banner
-    values["midi"] = midi
     writeChanged(output / id & ".html", render(page, values))
 
     var tags = newJArray()

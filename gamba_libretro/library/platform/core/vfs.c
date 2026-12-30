@@ -39,7 +39,7 @@ typedef struct {
 static struct {
     source_t src[SOURCES];
     size_t sources;
-    char *exe, *bank;
+    char *exe;
     list_t all;
 } vfs;
 
@@ -135,19 +135,6 @@ static void strip(entry_t *e, size_t prefix)
     e->key = key;
 }
 
-/* a file of the game by that name, an .ogg or an .mp3 being its .wav */
-static bool game_has(const char *key)
-{
-    if (find(key))
-        return true;
-    const char *dot = strrchr(key, '.');
-    if (!dot || (strcmp(dot, ".ogg") && strcmp(dot, ".mp3")))
-        return false;
-    char wav[1024];
-    snprintf(wav, sizeof wav, "%.*s.wav", (int)(dot - key), key);
-    return find(wav) != NULL;
-}
-
 /* the folder a mod's files sit in, which is that where most of them are a
  * file of the game by the same name (the archive's root, or a folder in it);
  * as they are, if none is */
@@ -156,13 +143,13 @@ static char *mod_dir(void)
     char *best = strdup("");
     size_t most = 0, whole = 0;
     for (size_t k = 0; k < cur.n; k++)
-        whole += game_has(cur.e[k].key);
+        whole += find(cur.e[k].key) != NULL;
     for (size_t i = 0; i < cur.n; i++) {
         const char *slash = cur.e[i].key;
         while ((slash = strchr(slash, '/'))) {
             size_t prefix = (size_t)(++slash - cur.e[i].key), matches = 0;
             for (size_t k = 0; k < cur.n; k++)
-                if (!strncmp(cur.e[k].key, cur.e[i].key, prefix) && cur.e[k].key[prefix] && game_has(cur.e[k].key + prefix))
+                if (!strncmp(cur.e[k].key, cur.e[i].key, prefix) && cur.e[k].key[prefix] && find(cur.e[k].key + prefix))
                     matches++;
             if (matches > most && matches > whole) {
                 most = matches;
@@ -376,25 +363,19 @@ static const char *listed(const char *line)
 }
 
 /* a file of the content: the game (the first archive, or an exe, which is
- * then its folder), a mod (the archives after it, put over it), a SoundFont
- * (.sf2 or .sf3, the bank the music plays on) or any other file, put over
+ * then its folder), a mod (the archives after it, put over it) or any other file, put over
  * the game's; what the playlist says first is under what it says later */
 static bool add_content(const char *path, const char *line, bool *game)
 {
     char *key = key_of(path);
     bool archive = ends_with(key, ".zip") || ends_with(key, ".rar");
     bool exe = ends_with(key, ".exe");
-    bool bank = ends_with(key, ".sf2") || ends_with(key, ".sf3");
     free(key);
     if ((archive || exe) && !*game) {
         *game = archive ? add_archive(path, true) : add_folder(path);
         return *game;
     }
     bool ok = archive ? add_archive(path, false) : add_file(path, listed(line));
-    if (ok && bank) {
-        free(vfs.bank);
-        vfs.bank = strdup(path);
-    }
     if (!ok)
         gamba_log("%s of the playlist is not read\n", line);
     return true;
@@ -453,7 +434,6 @@ void vfs_close(void)
         }
     }
     free(vfs.exe);
-    free(vfs.bank);
     memset(&vfs, 0, sizeof vfs);
     now = NULL;
 }
@@ -461,11 +441,6 @@ void vfs_close(void)
 const char *vfs_exe(void)
 {
     return vfs.exe;
-}
-
-const char *vfs_bank(void)
-{
-    return vfs.bank;
 }
 
 bool vfs_exists(const char *name)

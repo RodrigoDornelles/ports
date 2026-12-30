@@ -1,7 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <fluidlite.h>
+#include <eas.h>
 
 #include "gamba/delphix.h"
 #include "gamba/state.h"
@@ -9,8 +9,7 @@
 /* TMediaPlayer on a MIDI file through MCI: Open, Play, Stop, Rewind (a
  * seek to the start), Length and Position in ms. The position goes by the
  * game's frames, the sound by the samples mixed: the player played last
- * sounds on fluidlite with the playlist's SoundFont (vfs_bank), and is
- * silent without one */
+ * sounds on SoniVox, on its wavetable or its FM sounds (media_synth) */
 typedef struct {
     uint64_t at;
     uint8_t status, a, b;
@@ -25,9 +24,11 @@ static struct {
 } players[DX_PLAYERS];
 
 static int active = -1;
-static fluid_settings_t *settings;
-static fluid_synth_t *synth;
-static bool synth_tried, sounding;
+static EAS_DATA_HANDLE eas;
+static EAS_HANDLE stream;
+static EAS_PCM block[2 * 1024];
+static size_t block_size, block_left;
+static bool synth_fm, sounding;
 
 static uint32_t be(const uint8_t *p, int n)
 {
@@ -148,39 +149,51 @@ static bool midi_events(const uint8_t *d, size_t size, event_t **out, size_t *co
 
 static void synth_init(void)
 {
-    if (synth_tried)
+    if (eas)
         return;
-    synth_tried = true;
-    const char *bank = vfs_bank();
-    if (!bank)
+    if (EAS_Init(&eas) != EAS_SUCCESS) {
+        gamba_log("SoniVox did not start\n");
+        eas = NULL;
         return;
-    settings = new_fluid_settings();
-    fluid_settings_setnum(settings, "synth.sample-rate", DX_RATE);
-    synth = new_fluid_synth(settings);
-    if (fluid_synth_sfload(synth, bank, 1) < 0) {
-        gamba_log("cannot load the SoundFont %s\n", bank);
-        delete_fluid_synth(synth);
-        synth = NULL;
     }
+    if (synth_fm)
+        EAS_SetSoundLibrary(eas, NULL, EAS_GetSoundLibrary(eas, EAS_GetDefaultSoundLibrary(EAS_SNDLIB_FM)));
+    EAS_SetVolume(eas, NULL, synth_fm ? 84 : 90);
+    if (EAS_OpenMIDIStream(eas, &stream, NULL) != EAS_SUCCESS) {
+        gamba_log("SoniVox gave no MIDI stream\n");
+        EAS_Shutdown(eas);
+        eas = NULL;
+        return;
+    }
+    block_size = (size_t)EAS_Config()->mixBufferSize;
+    block_left = 0;
 }
 
+static void synth_close(void)
+{
+    if (eas) {
+        EAS_CloseMIDIStream(eas, stream);
+        EAS_Shutdown(eas);
+    }
+    eas = NULL;
+    sounding = false;
+}
+
+/* silent, and the programs and controllers as at the start */
 static void synth_stop(void)
 {
-    if (synth && sounding)
-        fluid_synth_system_reset(synth);
-    sounding = false;
+    if (!sounding)
+        return;
+    synth_close();
+    synth_init();
 }
 
 static void dispatch(const event_t *e)
 {
-    int c = e->status & 15;
-    switch (e->status >> 4) {
-    case 0x8: fluid_synth_noteoff(synth, c, e->a); break;
-    case 0x9: e->b ? fluid_synth_noteon(synth, c, e->a, e->b) : fluid_synth_noteoff(synth, c, e->a); break;
-    case 0xb: fluid_synth_cc(synth, c, e->a, e->b); break;
-    case 0xc: fluid_synth_program_change(synth, c, e->a); break;
-    case 0xe: fluid_synth_pitch_bend(synth, c, e->a | e->b << 7); break;
-    }
+    if (!eas || e->status < 0x80 || e->status >= 0xf0)
+        return;
+    EAS_U8 bytes[3] = { e->status, e->a, e->b };
+    EAS_WriteMIDIStream(eas, stream, bytes, (e->status >> 4) == 0xc || (e->status >> 4) == 0xd ? 2 : 3);
 }
 
 /* to a ms of the song, with the programs, controllers and bends before it */
@@ -191,7 +204,7 @@ static void seek(int player, uint32_t ms)
     players[player].next = 0;
     while (players[player].next < players[player].count && players[player].events[players[player].next].at < players[player].cursor) {
         const event_t *e = &players[player].events[players[player].next++];
-        if (synth && (e->status >> 4) >= 0xb)
+        if ((e->status >> 4) >= 0xb)
             dispatch(e);
     }
 }
@@ -199,7 +212,7 @@ static void seek(int player, uint32_t ms)
 /* the song of the active player into mix, 2 values a frame */
 void media_mix(int32_t *mix, size_t frames)
 {
-    if (!synth || active < 0 || !players[active].playing) {
+    if (!eas || active < 0 || !players[active].playing) {
         synth_stop();
         return;
     }
@@ -213,10 +226,18 @@ void media_mix(int32_t *mix, size_t frames)
             if (until < n)
                 n = until;
         }
-        int16_t buf[2 * 4096];
-        fluid_synth_write_s16(synth, (int)n, buf, 0, 2, buf, 1, 2);
+        if (!block_left) {
+            EAS_I32 got = 0;
+            if (EAS_Render(eas, block, (EAS_I32)block_size, &got) != EAS_SUCCESS || got != (EAS_I32)block_size)
+                return;
+            block_left = block_size;
+        }
+        if (block_left < n)
+            n = block_left;
+        const EAS_PCM *from = block + 2 * (block_size - block_left);
         for (size_t i = 0; i < 2 * n; i++)
-            mix[i] += buf[i];
+            mix[i] += from[i];
+        block_left -= n;
         mix += 2 * n;
         frames -= n;
         players[player].cursor += n;
@@ -297,14 +318,22 @@ void media_close(void)
     for (int i = 0; i < DX_PLAYERS; i++)
         free(players[i].events);
     memset(players, 0, sizeof players);
-    if (synth)
-        delete_fluid_synth(synth);
-    if (settings)
-        delete_fluid_settings(settings);
-    synth = NULL;
-    settings = NULL;
-    synth_tried = sounding = false;
+    synth_close();
     active = -1;
+}
+
+/* the wavetable or the FM sounds, the song going on from where it is */
+void media_synth(bool fm)
+{
+    if (fm == synth_fm)
+        return;
+    synth_fm = fm;
+    if (!eas)
+        return;
+    synth_close();
+    synth_init();
+    if (active >= 0 && players[active].playing)
+        seek(active, players[active].position);
 }
 
 /* where each player is: the MIDI is the file's, opened again by the game, and sounds again from where it was */

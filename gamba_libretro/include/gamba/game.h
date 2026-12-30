@@ -32,6 +32,8 @@ typedef struct {
     /* its options read again, the first time and when the frontend
      * changes them; NULL if it reads none */
     void (*configure)(void);
+    /* the key of its level option, NULL if it has none */
+    const char *level;
     /* what it keeps outside the machine and the platform (its Nim's variables),
      * written or read (gamba/state.h); NULL, a game with no state to save */
     void (*state)(state_t *s);
@@ -62,11 +64,12 @@ void gamba_NimMain(void);
 const gamba_game_t *gamba_detect(const uint8_t *exe, size_t size);
 extern const gamba_game_t *const gamba_games[];
 
-/* the options every game reads its way: gamba-credits, and gamba-resolution
- * and gamba-level (0 the game's own, 1 very easy to 5 very hard), which are
- * read but unset, so their defaults hold */
+/* the options of every game: gamba-credits (and gamba-mw-synth, Madruga World's). A game's own
+ * are gamba-<two letters of the game>-<name>, in its options, as
+ * gamba-sc-nivel (Street Chaves) and gamba-ca-nivel (Chaves Arena) */
 extern const struct retro_variable gamba_options[];
-int gamba_level(void);
+/* a level option's value, 0 the game's own */
+int gamba_level(const char *key);
 /* the host's levels and coins for a session's sake, which the options of the machine give way to (-1: the options') */
 void gamba_net_options(int level, int credits);
 

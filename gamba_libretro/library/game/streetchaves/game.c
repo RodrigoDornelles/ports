@@ -15,14 +15,15 @@
 
 static bool credits;
 
-static const struct retro_variable options[] = { { NULL, NULL } };
+static const struct retro_variable options[] = {
+    { "gamba-sc-nivel", "Street Chaves level; 4|1|2|3|5|6|7|8" }, { NULL, NULL },
+};
 
-/* gamba-level in place of the Nivel (1 to 8) the game saved, and gamba-credits */
+/* gamba-sc-nivel in place of the Nivel the game saved, and gamba-credits */
 static void configure(void)
 {
-    static const int nivel[6] = { 0, 1, 2, 4, 6, 8 };
-    if (gamba_level())
-        streetchaves_nivel(nivel[gamba_level()]);
+    if (gamba_level("gamba-sc-nivel"))
+        streetchaves_nivel(gamba_level("gamba-sc-nivel"));
     credits = gamba_credits();
     streetchaves_credits(credits);
 }
@@ -105,6 +106,7 @@ const gamba_game_t streetchaves_game = {
     .load = load,
     .unload = unload,
     .configure = configure,
+    .level = "gamba-sc-nivel",
     .state = state,
     .players = 2,
     .netgame = netgame,

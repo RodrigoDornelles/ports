@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
@@ -26,7 +27,7 @@ const gamba_game_t *gamba_detect(const uint8_t *exe, size_t size)
     return NULL;
 }
 
-const struct retro_variable gamba_options[] = { { "gamba-credits", "Credits; enabled|disabled" }, { NULL, NULL } };
+const struct retro_variable gamba_options[] = { { "gamba-credits", "Credits; enabled|disabled" }, { "gamba-mw-synth", "Madruga World music; fm|wt" }, { NULL, NULL } };
 
 static int net_level = -1, net_credits = -1;
 
@@ -36,16 +37,12 @@ void gamba_net_options(int level, int credits)
     net_credits = credits;
 }
 
-int gamba_level(void)
+int gamba_level(const char *key)
 {
     if (net_level >= 0)
         return net_level;
-    static const char *const levels[] = { "very easy", "easy", "normal", "hard", "very hard" };
-    const char *v = gamba_option("gamba-level");
-    for (int i = 0; v && i < 5; i++)
-        if (!strcasecmp(v, levels[i]))
-            return i + 1;
-    return 0;
+    const char *v = key ? gamba_option(key) : NULL;
+    return v ? atoi(v) : 0;
 }
 
 bool gamba_credits(void)

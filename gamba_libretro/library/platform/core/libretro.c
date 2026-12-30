@@ -60,6 +60,15 @@ const char *gamba_option(const char *key)
     return environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &var) ? var.value : NULL;
 }
 
+/* the options, the core's and the game's */
+static void configure(void)
+{
+    const char *synth = gamba_option("gamba-mw-synth");
+    media_synth(!synth || strcmp(synth, "wt"));
+    if (game->configure)
+        game->configure();
+}
+
 /* every pad's buttons as the keys of the originals' keyboard */
 static void describe(void)
 {
@@ -211,16 +220,13 @@ bool retro_load_game(const struct retro_game_info *info)
         gamba_log("%s: %s did not load\n", vfs_exe(), game->name);
     else {
         gamba_log("%s: %s\n", vfs_exe(), game->name);
-        if (vfs_bank())
-            gamba_log("SoundFont %s\n", vfs_bank());
         if (game->players && game->netgame) {
             environ_cb(RETRO_ENVIRONMENT_SET_NETPACKET_INTERFACE, (void *)multiplayer_interface());
             lobby_boot();
         }
         form_baseline();
         interval = game->interval;
-        if (game->configure)
-            game->configure();
+        configure();
         describe();
         return true;
     }
@@ -315,8 +321,8 @@ void retro_run(void)
 {
     input_poll_cb();
     bool changed = false;
-    if (game->configure && environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &changed) && changed)
-        game->configure();
+    if (environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &changed) && changed)
+        configure();
     if (game->players && lobby_frame(pad(0))) {
         for (unsigned p = 0; p < GAMBA_PADS; p++)
             swallowed[p] = pad(p);
@@ -512,7 +518,7 @@ int gamba_net_game(void)
 
 int gamba_net_level(void)
 {
-    return gamba_level();
+    return gamba_level(game->level);
 }
 
 int gamba_net_credits(void)

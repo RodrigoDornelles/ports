@@ -231,24 +231,6 @@ int dx_waves_count(int list)
     return form.waves[list].count;
 }
 
-/* the file of a wave as the game names it, or an .ogg or an .mp3 of that name
- * in its place (a mod's, over the game's .wav) */
-static uint8_t *wave_file(const char *name, size_t *size)
-{
-    const char *dot = strrchr(name, '.');
-    static const char *const others[] = { ".ogg", ".mp3" };
-    for (int i = 0; dot && i < 2; i++) {
-        char other[512];
-        snprintf(other, sizeof other, "%.*s%s", (int)(dot - name), name, others[i]);
-        uint8_t *data = vfs_load(other, size);
-        if (data) {
-            gamba_log("the wave %s is %s\n", name, other);
-            return data;
-        }
-    }
-    return vfs_load(name, size);
-}
-
 /* Items[index].Wave.LoadFromFile */
 bool dx_waves_load(int list, int index, const char *name)
 {
@@ -256,20 +238,15 @@ bool dx_waves_load(int list, int index, const char *name)
         return false;
     sound_t *s = &form.waves[list].item[index];
     size_t size;
-    uint8_t *data = wave_file(name, &size);
+    uint8_t *data = vfs_load(name, &size);
     wave_t wave;
-    uint8_t *pcm;
-    if (!data || !wave_decode(data, size, &wave, &pcm)) {
+    if (!data || !wave_parse(data, size, &wave)) {
         free(data);
         gamba_log("cannot load the wave %s\n", name);
         return false;
     }
     free(s->data);
     free(s->name);
-    if (pcm) {
-        free(data);
-        data = pcm;
-    }
     s->data = data;
     s->name = strdup(name);
     s->wave = wave;
